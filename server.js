@@ -27,7 +27,7 @@ app.get('/healthz', (req, res) => res.type('text').send('ok'));
 app.get('/api/ice', async (req, res) => res.json(await getIceServers()));
 
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 20000, pingTimeout: 25000, maxHttpBufferSize: 96 * 1024 });
+const io = new Server(server, { pingInterval: 20000, pingTimeout: 25000, maxHttpBufferSize: 128 * 1024 });
 
 // ---------- ICE (STUN/TURN) servers for voice ----------
 let turnCache = { at: 0, list: [] };
@@ -135,6 +135,7 @@ function attach(socket, game, p) {
   game.lastActivity = Date.now();
   socket.emit('chat:sync', game.chatFor(p));
   socket.emit('avatars', game.avatars());
+  socket.emit('lastwords', game.lastWordsMap());
   sync(game);
   return { ok: true, gameId: game.id, token: p.token, playerId: p.id, name: p.name };
 }
@@ -238,6 +239,11 @@ io.on('connection', (socket) => {
   on('avatar', (game, p, d) => {
     game.setAvatar(p, d.avatar);
     for (const q of game.players) { const s = socketOf(game, q); if (s) s.emit('avatar', { id: p.id, avatar: p.avatar }); }
+  });
+
+  on('lastwords', (game, p, d) => {
+    game.setLastWords(p, d.clip);
+    for (const q of game.players) { const s = socketOf(game, q); if (s) s.emit('lastword', { id: p.id, clip: p.lastWords }); }
   });
 
   on('settings', (game, p, d) => game.updateSettings(p, d));

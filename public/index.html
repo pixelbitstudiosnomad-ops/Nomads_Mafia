@@ -33,7 +33,7 @@
       <form id="loginForm" autocomplete="on">
         <div class="me-look">
           <button type="button" class="av-btn" id="myAvBtn" aria-label="Choose your picture"></button>
-          <div><b>Your picture</b><small>Tap to pick a character or take a photo</small></div>
+          <div><b>Your picture &amp; last words</b><small>Pick a character or photo, and record your dying line</small></div>
         </div>
         <label id="gidWrap">Game ID
           <input id="gid" name="gid" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. K7QP2M">
@@ -69,6 +69,7 @@
     <div id="menu" class="menu hidden">
       <button data-menu="share">🔗 Share invite link</button>
       <button data-menu="avatar">🖼️ My picture</button>
+      <button data-menu="lastwords">🎙️ My last words</button>
       <button data-menu="theme">🎨 Theme</button>
       <button data-menu="sound" id="soundToggle">🔊 Sounds: on</button>
       <button data-menu="rules">📜 Rules</button>
@@ -91,8 +92,11 @@
         <div class="card chat-card">
           <div id="chatTabs" class="tabs"></div>
           <div id="chatLog" class="chat-log" aria-live="polite"></div>
-          <div class="reacts sfx-row" id="sfxRow" aria-label="Sound effects"></div>
-          <div class="reacts" id="reacts"></div>
+          <div class="sfx-panel hidden" id="sfxPanel" aria-label="All sounds"></div>
+          <div class="reacts quick" id="quick">
+            <button type="button" id="sfxMore" class="more" title="All sounds">🔊 Sounds ▾</button>
+            <span id="sfxRow" class="qgroup"></span><span class="qsep" aria-hidden="true"></span><span id="reacts" class="qgroup"></span>
+          </div>
           <form id="chatForm" class="chat-form">
             <input id="chatInput" maxlength="300" autocomplete="off" placeholder="Say something…">
             <button class="btn primary" type="submit" id="sendBtn">Send</button>
@@ -142,6 +146,18 @@
       <input type="file" id="avCam" accept="image/*" capture="user" hidden>
       <input type="file" id="avFile" accept="image/*" hidden>
       <div class="av-grid" id="avGrid"></div>
+      <div class="lw">
+        <h3>🎙️ Your last words</h3>
+        <p class="muted">Record a dramatic line, like "Et tu, Brute?" or a big scream. Everyone hears it when you die.</p>
+        <div class="av-actions">
+          <button type="button" class="btn primary" id="lwRec">🎙️ Record (4 s)</button>
+          <label class="btn" for="lwFile">⬆️ Upload a clip</label>
+          <button type="button" class="btn" id="lwPlay">▶ Play</button>
+          <button type="button" class="btn ghost" id="lwDel">✕</button>
+        </div>
+        <input type="file" id="lwFile" accept="audio/*" hidden>
+        <p class="lw-state" id="lwState"></p>
+      </div>
       <button class="btn" data-close>Done</button>
     </div>
   </div>
@@ -152,6 +168,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/art.js"></script>
+  <script src="/sfx.js"></script>
   <script src="/voice.js"></script>
   <script src="/app.js"></script>
 </body>

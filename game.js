@@ -26,7 +26,9 @@ const DEFAULT_SETTINGS = Object.freeze({
 });
 const THEMES = ['noir', 'godfather', 'flatcap', 'famiglia', 'funny', 'mighty'];
 const AVATAR_RE = /^(p:\d{1,2}|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/;
-const AVATAR_MAX = 60000;   // characters; a 112px JPEG photo is about 6-10k
+const AVATAR_MAX = 60000;
+const CLIP_RE = /^data:audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|x-m4a|m4a)(;[a-z0-9=.,+-]+)*;base64,[A-Za-z0-9+/=]+$/i;
+const CLIP_MAX = 82000;    // characters: about 4-5 seconds of compressed audio   // characters; a 112px JPEG photo is about 6-10k
 const SETTING_LIMITS = { mafiaCount: [0, 6], nightSec: [20, 300], daySec: [30, 900], voteSec: [15, 300] };
 
 const randomHex = (n) => crypto.randomBytes(n).toString('hex');
@@ -100,7 +102,7 @@ class Game {
       id: randomHex(6), name, salt, passHash: hashPassword(pw, salt), token: randomHex(24),
       order: ++this.orderSeq, connected: false, disconnectedAt: null,
       alive: true, role: null, lastSave: null, selfSaveUsed: false, checks: [],
-      voiceOn: false, hasMic: false, voiceVer: 0, voiceKey: 'off', lastChatAt: 0, avatar: null,
+      voiceOn: false, hasMic: false, voiceVer: 0, voiceKey: 'off', lastChatAt: 0, avatar: null, lastWords: null,
     };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
@@ -115,6 +117,14 @@ class Game {
     if (value.length > AVATAR_MAX || !AVATAR_RE.test(value)) fail('That picture can\'t be used. Try a smaller photo.');
     p.avatar = value;
   }
+  /** Last words: a short recorded clip played to everyone when this player dies. */
+  setLastWords(p, value) {
+    if (value === null || value === '') { p.lastWords = null; return; }
+    value = String(value);
+    if (value.length > CLIP_MAX || !CLIP_RE.test(value)) fail('That recording can\'t be used. Keep it to about 4 seconds.');
+    p.lastWords = value;
+  }
+  lastWordsMap() { return Object.fromEntries(this.players.filter((q) => q.lastWords).map((q) => [q.id, q.lastWords])); }
   avatars() { return Object.fromEntries(this.players.filter((q) => q.avatar).map((q) => [q.id, q.avatar])); }
 
   verify(p, password) { return safeEqualHex(hashPassword(String(password || ''), p.salt), p.passHash); }

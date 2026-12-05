@@ -220,6 +220,17 @@ function setup(n, settings = {}) {
     assert.equal(Object.keys(g.avatars()).length, 1);
   });
 
+  await test('last words: short audio clips only', () => {
+    const { g, ps } = setup(4);
+    g.setLastWords(ps[0], 'data:audio/webm;codecs=opus;base64,' + 'A'.repeat(20000));
+    g.setLastWords(ps[1], 'data:audio/mp4;base64,AAAA');
+    assert.equal(Object.keys(g.lastWordsMap()).length, 2);
+    assert.throws(() => g.setLastWords(ps[2], 'data:text/html;base64,AAAA'), GameError);
+    assert.throws(() => g.setLastWords(ps[2], 'data:audio/webm;base64,' + 'A'.repeat(90000)), GameError);
+    g.setLastWords(ps[0], null);
+    assert.equal(Object.keys(g.lastWordsMap()).length, 1);
+  });
+
   await test('rejoin password check; no new joins after start', () => {
     const { g } = setup(5);
     const p = g.byName('p2');

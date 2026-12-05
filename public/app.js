@@ -32,96 +32,11 @@
     menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   };
 
-  // ---------- sound effects ----------
-  // Gunshots are synthesised with Web Audio; voices use the device's built-in speech.
-  // Nothing to download. Browsers only allow sound after the first tap, so we unlock on tap.
+  // ---------- sound (engine in sfx.js) ----------
   const SFX_KEY = 'mafia.sound.v1';
-  let soundOn = (() => { try { return localStorage.getItem(SFX_KEY) !== 'off'; } catch { return true; } })();
-  let actx = null;
-  let lastSfxAt = 0;
-  const AC = () => {
-    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
-    if (actx.state === 'suspended') actx.resume().catch(() => {});
-    return actx;
-  };
-  document.addEventListener('pointerdown', () => {
-    AC();
-    if (window.speechSynthesis && !AC.primed) { AC.primed = true; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch {} }
-  }, { capture: true });
+  Sfx.on = (() => { try { return localStorage.getItem(SFX_KEY) !== 'off'; } catch { return true; } })();
+  const sfxIdOf = (text) => Sfx.BY_LABEL[text] || null;   // chat sound messages are their label, e.g. "📯 Air horn"
 
-  function bang(at = 0, vol = 1, len = 0.55) {
-    const c = AC(); if (!c) return;
-    const t = c.currentTime + at;
-    const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
-    const src = c.createBufferSource(); src.buffer = buf;
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(3500, t); lp.frequency.exponentialRampToValueAtTime(300, t + len);
-    const g = c.createGain(); g.gain.setValueAtTime(1.3 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    src.connect(lp).connect(g).connect(c.destination); src.start(t);
-    const o = c.createOscillator(); const og = c.createGain();          // the low "thump"
-    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
-    og.gain.setValueAtTime(0.9 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-    o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.3);
-  }
-  function tommyGun() { for (let i = 0; i < 9; i++) bang(i * 0.085, 0.55, 0.16); }
-  function slideWhistle(at = 0) {
-    const c = AC(); if (!c) return;
-    const t = c.currentTime + at; const o = c.createOscillator(); const g = c.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.9);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1);
-  }
-  function say(text, { pitch = 1, rate = 1, delay = 0 } = {}) {
-    if (!window.speechSynthesis) return;
-    setTimeout(() => {
-      try {
-        const u = new SpeechSynthesisUtterance(text);
-        u.pitch = pitch; u.rate = rate; u.volume = 1;
-        const en = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-        if (en.length) u.voice = en[Math.floor(Math.random() * en.length)];
-        speechSynthesis.speak(u);
-      } catch {}
-    }, delay);
-  }
-  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
-  const DEATH_LINES = [
-    ['Arrrrgh!', { pitch: 0.6, rate: 0.75 }], ['Et tu, Brute?', { pitch: 0.8, rate: 0.8 }], ['Traitor!', { pitch: 0.7, rate: 0.9 }],
-    ['Nooooooo!', { pitch: 1.3, rate: 0.7 }], ['Tell my mother… I loved her pasta.', { pitch: 0.9, rate: 0.85 }],
-    ['I regret… nothing!', { pitch: 0.7, rate: 0.85 }], ['Ugh. Rude.', { pitch: 1.1, rate: 1 }], ['Avenge meee!', { pitch: 1.2, rate: 0.8 }],
-  ];
-  const OUT_LINES = [['Traitor!', { pitch: 0.7, rate: 0.9 }], ['Et tu, Brute?', { pitch: 0.8, rate: 0.8 }], ['You will regret this!', { pitch: 0.8, rate: 0.9 }], ['I was innocent! Probably.', { pitch: 1.1, rate: 0.95 }]];
-
-  // sound buttons players can send in chat: everyone in the game hears them
-  const SFX = {
-    '🔫 BANG!': () => bang(),
-    '💥 Rat-a-tat-tat!': () => tommyGun(),
-    '😵 Arrrgh!': () => { bang(); say('Arrrrgh!', { pitch: 0.55, rate: 0.7, delay: 250 }); },
-    '🗡️ Et tu, Brute?': () => say('Et tu, Brute?', { pitch: 0.8, rate: 0.75 }),
-    '🐀 TRAITOR!': () => say('Traitor!', { pitch: 0.65, rate: 0.85 }),
-    '🤌 Mamma mia!': () => say('Mamma mia!', { pitch: 1.2, rate: 0.9 }),
-    '😈 Mwahaha!': () => say('Mwa ha ha ha ha!', { pitch: 0.5, rate: 0.8 }),
-  };
-  function playSfx(fn) {
-    if (!soundOn) return;
-    const now = Date.now(); if (now - lastSfxAt < 500) return; lastSfxAt = now;
-    try { fn(); } catch {}
-  }
-  function deathSound(kind) {
-    playSfx(() => {
-      if (kind === 'kill') {
-        bang();
-        const [line, o] = rnd(DEATH_LINES);
-        say(line, { ...o, delay: 350 });
-        if (skinNow() === 'funny') slideWhistle(0.3);
-      } else if (kind === 'out') {
-        const [line, o] = rnd(OUT_LINES);
-        say(line, o);
-        if (skinNow() === 'funny') slideWhistle(0.1);
-      } else if (kind === 'mafia') { tommyGun(); say('Mwa ha ha ha ha!', { pitch: 0.5, rate: 0.8, delay: 900 }); }
-      else if (kind === 'town') say('Hooray! Justice!', { pitch: 1.2, rate: 1 });
-    });
-  }
 
   // ---------- themes ----------
   // Each theme: role icons, floating background decorations, quick reactions,
@@ -192,6 +107,9 @@
   let myAvatar = (() => { try { return localStorage.getItem(AV_KEY) || null; } catch { return null; } })();
   let avatars = {};   // playerId -> 'p:N' | data:image/...
   const avOf = (id, name) => Art.avatar(avatars[id], name);
+  const LW_KEY = 'mafia.lastwords.v1';
+  let myLastWords = (() => { try { return localStorage.getItem(LW_KEY) || null; } catch { return null; } })();
+  let lastWords = {};   // playerId -> recorded clip (data: URL), played when they die
 
   // ---------- state ----------
   const socket = io({ transports: ['websocket', 'polling'] });
@@ -300,6 +218,7 @@
     chat = { town: [], mafia: [], dead: [] };
     fxSeen = -1;
     avatars = {};
+    lastWords = {};
     fxQueue.length = 0;
     $('#fxRoot').innerHTML = '';
     $('#lobbyPanel').dataset.built = '';
@@ -347,14 +266,22 @@
   socket.on('kicked', ({ reason }) => leaveToLogin(reason));
   socket.on('ended', ({ reason }) => leaveToLogin(reason));
 
+  socket.on('lastwords', (map) => { lastWords = map || {}; });
+  socket.on('lastword', ({ id, clip }) => { if (clip) lastWords[id] = clip; else delete lastWords[id]; });
   socket.on('avatars', (map) => { avatars = map || {}; if (st) { renderPlayers(); renderChat(); } });
   socket.on('avatar', ({ id, avatar }) => {
     if (avatar) avatars[id] = avatar; else delete avatars[id];
     if (st) { renderPlayers(); renderChat(); }
   });
 
+  let lastChecks = -1;
   socket.on('state', (s) => {
+    const prevVote = st && st.votes ? st.votes[st.me.id] : undefined;
     st = s;
+    const nChecks = (s.checks || []).length;
+    if (lastChecks >= 0 && nChecks > lastChecks && s.game.phase === 'night') Sfx.moment('detective');
+    lastChecks = nChecks;
+    if (s.votes && s.votes[s.me.id] && s.votes[s.me.id] !== prevVote) Sfx.play('ding');
     clockOffset = s.serverNow - Date.now();
     render();
     Voice.update(s.voice, s.me.id);
@@ -367,7 +294,7 @@
     list.push(m);
     if (chat[m.ch].length > 200) chat[m.ch].shift();
     if (m.ch === 'town') watchFx([m]);
-    if (m.type === 'msg' && SFX[m.text]) playSfx(SFX[m.text]);
+    if (m.type === 'msg' && sfxIdOf(m.text)) Sfx.play(sfxIdOf(m.text));
     const visible = m.ch === tab && (view === 'chat' || window.innerWidth > 860);
     if (!visible && m.type === 'msg') unread[m.ch]++;
     renderChat(m.from === st?.me?.id);
@@ -661,10 +588,12 @@
   }
 
   // ----- timer -----
+  let lastTickS = -1;
   function tickTimer() {
     const t = $('#timer');
     if (!st || !st.game.phaseEndsAt) { t.textContent = ''; t.classList.remove('low'); return; }
     const s = Math.max(0, Math.ceil((st.game.phaseEndsAt - (Date.now() + clockOffset)) / 1000));
+    if (s !== lastTickS) { lastTickS = s; if (s > 0 && s <= 5) Sfx.moment('tick'); }
     t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     t.classList.toggle('low', s <= 10);
   }
@@ -698,7 +627,7 @@
       if (m.type === 'sys') return `<div class="m sys ${/Morning|voted out|wins/.test(m.text) ? 'hot' : ''}">${esc(reword(m.text))}</div>`;
       const mine = m.from === st.me.id;
       const time = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const big = SFX[m.text] ? 'sfx' : isEmojiOnly(m.text) ? 'big' : '';
+      const big = sfxIdOf(m.text) ? 'sfx' : isEmojiOnly(m.text) ? 'big' : '';
       return `<div class="m ${mine ? 'mine' : ''} ${big}" ${big === 'sfx' ? `data-sfx="${esc(m.text)}"` : ''} style="--h:${hue(m.name)}"><b><span class="mav">${avOf(m.from, m.name)}</span>${esc(m.name)}</b>${esc(m.text)}${big ? '' : `<time>${time}</time>`}</div>`;
     }).join('') : `<div class="chat-empty">${tab === 'mafia' ? 'Only the Mafia can see this channel.' : tab === 'dead' ? 'Only eliminated players can see this channel.' : 'No messages yet.'}</div>`;
     if (forceScroll || nearBottom) log.scrollTop = log.scrollHeight;
@@ -711,7 +640,7 @@
     const input = $('#chatInput');
     const { game, me } = st;
     input.disabled = !can;
-    $$('#reacts button, #sfxRow button').forEach((b) => { b.disabled = !can; });
+    $$('#quick button[data-e], #quick button[data-s], #sfxPanel button').forEach((b) => { b.disabled = !can; });
     $('#sendBtn').disabled = !can;
     let ph = 'Say something…';
     if (!can) {
@@ -771,12 +700,12 @@
     if (a === 'theme') openSkins();
     if (a === 'avatar') openAv();
     if (a === 'sound') {
-      soundOn = !soundOn;
-      try { localStorage.setItem(SFX_KEY, soundOn ? 'on' : 'off'); } catch {}
-      $('#soundToggle').textContent = soundOn ? '🔊 Sounds: on' : '🔇 Sounds: off';
-      if (soundOn) { lastSfxAt = 0; playSfx(() => bang()); }
-      else if (window.speechSynthesis) speechSynthesis.cancel();
+      Sfx.on = !Sfx.on;
+      try { localStorage.setItem(SFX_KEY, Sfx.on ? 'on' : 'off'); } catch {}
+      $('#soundToggle').textContent = Sfx.on ? '🔊 Sounds: on' : '🔇 Sounds: off';
+      if (Sfx.on) Sfx.play('ding');
     }
+    if (a === 'lastwords') openAv();
     if (a === 'leave') {
       const inPlay = st && ['night', 'day', 'vote'].includes(st.game.phase);
       if (!confirm(inPlay ? 'Leave this device? You stay in the game and can rejoin with your name and password.' : 'Leave this game?')) return;
@@ -813,6 +742,7 @@
     appliedSkin = name;
     const sk = SKINS[name];
     document.body.dataset.skin = name;
+    Sfx.setSkin(name);
     $('#scene').innerHTML = Art.scene(name);
     $('#brandEmoji').textContent = sk.emoji;
     $('#tagline').textContent = sk.tag;
@@ -821,7 +751,7 @@
       const st2 = `left:${(i * 7.3 + Math.random() * 6) % 100}%;--fs:${22 + Math.round(Math.random() * 26)}px;--dur:${24 + Math.random() * 22}s;--delay:${-Math.random() * 40}s;--rot:${Math.round(Math.random() * 160 - 80)}deg`;
       return `<span style="${st2}">${e}</span>`;
     }).join('') : '';
-    $('#sfxRow').innerHTML = Object.keys(SFX).map((t) => `<button type="button" data-e="${t}" title="Play for everyone">${t}</button>`).join('');
+    $('#sfxRow').innerHTML = Sfx.QUICK.map((id) => `<button type="button" data-s="${id}" title="${esc(Sfx.LABEL[id])}: everyone hears it">${Sfx.LABEL[id].split(' ')[0]}</button>`).join('');
     $('#reacts').innerHTML = sk.react.map((e) => `<button type="button" data-e="${e}" title="Send ${e}">${e}</button>`).join('');
     const sel = $('#skinSelect');
     if (!sel.options.length) sel.innerHTML = SKIN_ORDER.map((k) => `<option value="${k}">${SKINS[k].emoji} ${SKINS[k].name}${k === 'godfather' ? ' (default)' : ''}</option>`).join('');
@@ -857,18 +787,40 @@
   $('#skins').addEventListener('click', (e) => { if (e.target.id === 'skins' || e.target.hasAttribute('data-close')) $('#skins').classList.add('hidden'); });
 
   // ---------- quick emoji reactions ----------
-  const sendReact = (e) => {
-    const b = e.target.closest('[data-e]');
-    if (b && st && st.chat.write[tab]) emit('chat', { channel: tab, text: b.dataset.e });
-  };
-  $('#reacts').addEventListener('click', sendReact);
-  $('#sfxRow').addEventListener('click', sendReact);
+  // quick row above the chat box: sound buttons, the full sound menu, emoji reactions
+  const sendText = (text) => { if (st && st.chat.write[tab]) emit('chat', { channel: tab, text }); };
+  $('#quick').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'sfxMore') { toggleSfxPanel(); return; }
+    if (b.dataset.s) sendText(Sfx.LABEL[b.dataset.s]);
+    else if (b.dataset.e) sendText(b.dataset.e);
+  });
+  function toggleSfxPanel(force) {
+    const p = $('#sfxPanel');
+    const show = force ?? p.classList.contains('hidden');
+    if (show && !p.dataset.built) {
+      p.innerHTML = Sfx.LIB.map(([cat, items]) => `<h4>${esc(cat)}</h4><div class="sfx-grid">${items.map(([id, label]) => `<button type="button" data-s="${id}">${esc(label)}</button>`).join('')}</div>`).join('')
+        + '<p class="muted sfx-note">Everyone in the game hears what you send. Turn sounds off under ☰.</p>';
+      p.dataset.built = '1';
+      renderChatInput();
+    }
+    p.classList.toggle('hidden', !show);
+    $('#sfxMore').classList.toggle('on', show);
+  }
+  $('#sfxPanel').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    sendText(Sfx.LABEL[b.dataset.s]);
+    toggleSfxPanel(false);
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#sfxPanel, #sfxMore')) toggleSfxPanel(false); });
   // tap a sound message to hear it again
   $('#chatLog').addEventListener('click', (e) => {
     const m = e.target.closest('[data-sfx]');
-    if (!m || !SFX[m.dataset.sfx]) return;
-    lastSfxAt = 0;
-    playSfx(SFX[m.dataset.sfx]);
+    const id = m && sfxIdOf(m.dataset.sfx);
+    if (!id) return;
+    Sfx.play(id);
     m.classList.remove('playing'); void m.offsetWidth; m.classList.add('playing');
   });
   function isEmojiOnly(t) { return t.length <= 12 && /^[\p{Extended_Pictographic}‍️\s]+$/u.test(t); }
@@ -891,7 +843,7 @@
       fxSeen = Math.max(fxSeen, m.id);
       const t = m.text;
       let k = null; let n = '';
-      if (/^🌙 Night \d+/.test(t)) k = 'night';
+      if (/^🌙 Night \d+/.test(t)) { k = 'night'; if (/^🌙 Night 1\./.test(t)) n = '#first'; }
       else if ((n = (t.match(/Morning\. (.+) was killed/) || [])[1])) k = 'kill';
       else if (/Nobody died last night/.test(t)) k = 'safe';
       else if ((n = (t.match(/The town voted out (.+)\.$/) || [])[1])) k = 'out';
@@ -912,6 +864,11 @@
     const [emo, title, sub] = sk.fx[k];
     const isMe = st && n && n === st.me.name;
     const victim = n && st ? st.players.find((q) => q.name === n) : null;
+    const vClip = victim ? lastWords[victim.id] : null;
+    let spoken = '';
+    if (k === 'night' && n === '#first') { Sfx.moment('deal'); setTimeout(() => Sfx.moment('night', { skin: skinNow() }), 1100); }
+    else spoken = Sfx.moment({ safe: 'saved' }[k] || k, { skin: skinNow(), clip: vClip });
+    const quote = vClip && (k === 'kill' || k === 'out') ? '🎙️ Their last words…' : spoken ? `“${spoken}”` : '';
     const vAv = victim && avatars[victim.id] ? `<div class="fx-av ${k === 'kill' || k === 'out' ? 'gone' : ''}">${avOf(victim.id, victim.name)}</div>` : '';
     const who = isMe ? 'You' : n;
     const fixed = isMe ? title.replace('{n} was', 'You were').replace('{n} is', 'You are').replace('{n} has', 'You have').replace('{n}', 'You') : title.replace('{n}', who);
@@ -923,9 +880,9 @@
       return `<span class="bit" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--r:${Math.round(Math.random() * 360)}deg">${k === 'town' ? '🎉' : pool[i % pool.length]}</span>`;
     }).join('') : '';
     const root = $('#fxRoot');
-    root.innerHTML = `<div class="fx" role="status"><div class="fx-box"><div class="fx-emoji-wrap"><div class="fx-emoji">${emo}</div>${vAv}</div><div class="fx-text">${esc(fixed)}</div>${(isMe && k === 'kill') || (isMe && k === 'out') ? '<div class="fx-sub">You can still watch, and chat in the Graveyard 👻</div>' : sub ? `<div class="fx-sub">${esc(sub)}</div>` : ''}</div>${bits}</div>`;
+    root.innerHTML = `<div class="fx" role="status"><div class="fx-box"><div class="fx-emoji-wrap"><div class="fx-emoji">${emo}</div>${vAv}</div><div class="fx-text">${esc(fixed)}</div>${quote ? `<div class="fx-quote">${esc(quote)}</div>` : ''}${(isMe && k === 'kill') || (isMe && k === 'out') ? '<div class="fx-sub">You can still watch, and chat in the Graveyard 👻</div>' : sub ? `<div class="fx-sub">${esc(sub)}</div>` : ''}</div>${bits}</div>`;
     if (navigator.vibrate && (k === 'kill' || k === 'out')) navigator.vibrate([60, 40, 120]);
-    if (k === 'kill' || k === 'out' || k === 'town' || k === 'mafia') deathSound(k);
+
     const box = root.firstElementChild;
     let done = false;
     const close = () => {
@@ -943,6 +900,7 @@
   function openAv() {
     $('#avGrid').innerHTML = Art.presets.map((p, i) => `
       <div class="av-cell"><button type="button" class="av-pick ${myAvatar === 'p:' + i ? 'on' : ''}" data-av="p:${i}" aria-label="${esc(p.name)}">${Art.avatar('p:' + i)}</button>${esc(p.name)}</div>`).join('');
+    renderLW();
     $('#avModal').classList.remove('hidden');
   }
   function setMyAvatar(v) {
@@ -951,7 +909,54 @@
     renderMyAv();
     sendAvatar();
   }
-  function sendAvatar() { if (session && st !== undefined) socket.emit('avatar', { avatar: myAvatar }, () => {}); }
+  function sendAvatar() {
+    if (!session) return;
+    socket.emit('avatar', { avatar: myAvatar }, () => {});
+    socket.emit('lastwords', { clip: myLastWords }, () => {});
+  }
+
+  // ---------- last words: a short recording everyone hears when you die ----------
+  const LW_MAX = 60000;   // bytes of audio, about 4-5 seconds
+  let rec = null;
+  function renderLW() {
+    const has = !!myLastWords;
+    $('#lwState').textContent = rec ? '🔴 Recording… tap Stop when done (4 s max)' : has ? '✅ Saved. Plays to everyone when you die.' : 'None yet. Without one, you get a cartoon scream.';
+    $('#lwRec').textContent = rec ? '■ Stop' : (has ? '🎙️ Record again' : '🎙️ Record (4 s)');
+    $('#lwPlay').disabled = !has;
+    $('#lwDel').disabled = !has;
+  }
+  function blobToData(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); }
+  async function saveClip(blob) {
+    if (!blob || !blob.size) return;
+    if (blob.size > LW_MAX) return toast('That clip is too long. Keep it to about 4 seconds.', true);
+    const data = await blobToData(blob);
+    myLastWords = data;
+    try { localStorage.setItem(LW_KEY, data); } catch {}
+    sendAvatar();
+    renderLW();
+    toast('Last words saved 🎙️');
+  }
+  $('#lwRec').addEventListener('click', async () => {
+    if (rec) { rec.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false } });
+      const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+      rec = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 48000 });
+      const chunks = [];
+      rec.ondataavailable = (e) => chunks.push(e.data);
+      rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); const b = new Blob(chunks, { type: rec.mimeType }); rec = null; saveClip(b); renderLW(); };
+      rec.start();
+      setTimeout(() => { if (rec && rec.state === 'recording') rec.stop(); }, 4000);
+      renderLW();
+    } catch {
+      rec = null;
+      toast('No microphone here. Use "Upload a clip" instead.', true);
+      renderLW();
+    }
+  });
+  $('#lwFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) saveClip(f); });
+  $('#lwPlay').addEventListener('click', () => { if (myLastWords) Sfx.clip(myLastWords); });
+  $('#lwDel').addEventListener('click', () => { myLastWords = null; try { localStorage.removeItem(LW_KEY); } catch {} sendAvatar(); renderLW(); });
   $('#avGrid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-av]');
     if (!b) return;
@@ -987,7 +992,7 @@
 
   $('#voiceBtn').innerHTML = `${IC.mic}<span class="tiny">Voice</span>`;
   $('#menuBtn').innerHTML = IC.menu;
-  $('#soundToggle').textContent = soundOn ? '🔊 Sounds: on' : '🔇 Sounds: off';
+  $('#soundToggle').textContent = Sfx.on ? '🔊 Sounds: on' : '🔇 Sounds: off';
   renderMyAv();
   applySkin(true);
   if (!session) showLogin();

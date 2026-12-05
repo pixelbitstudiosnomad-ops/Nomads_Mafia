@@ -15,7 +15,7 @@ It's free to host.
 - **6 themes, picked by the host for everyone:** 🎩 Old Mafia (default, with a photo backdrop and gold plate buttons), 🎭 Classic Noir, 🧢 Smoke & Steel, 🍝 La Famiglia, 🤡 Epic Funny and ⚔️ Mighty Legends. Each has its own drawn background scene, fonts, buttons, role icons and jokes.
 - **Pop-up moments:** a big animated moment for nightfall, deaths, saves, vote-outs and wins, with the victim's picture.
 - **Profile pictures:** each player picks one of 12 drawn characters, or takes or uploads a photo. The photo is shrunk to a tiny file.
-- **Sounds:** a gunshot and a funny dying line when someone is killed or voted out ("Arrrgh!", "Et tu, Brute?", "Traitor!"…), plus sound buttons in chat that everyone hears. Each player can turn sounds off under ☰.
+- **Sounds:** real voice actors (a different one per theme: Mobster, British, Default, Singer), real screams and gunshots, plus effects made in code. Game moments play automatically, and a 🔊 Sounds menu above the chat holds about 60 more that everyone hears. Players can record their own "last words", which play when they die. Each player can turn sounds off under ☰. Sources and licences for the recordings are in `public/sfx/CREDITS.md`: keep that file and `LICENSE-GFDL-1.2.txt` in the repo.
 - **Chat extras:** quick emoji reactions, and themed wording for game messages.
 - **Host controls:** start, skip to voting, +30 s, end the game, new game with the same players, and close the game for everyone (which deletes it).
 
