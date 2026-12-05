@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0d0e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Mafia</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎭</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-phase="login" data-view="game">
+
+  <!-- ============ LOGIN ============ -->
+  <section id="login" class="screen">
+    <div class="brand">
+      <div class="mask">🎭</div>
+      <h1>MAFIA</h1>
+      <p>Trust no one.</p>
+    </div>
+    <div class="card login-card">
+      <div class="seg" role="tablist">
+        <button type="button" data-mode="join" class="on">Join game</button>
+        <button type="button" data-mode="create">Create game</button>
+      </div>
+      <form id="loginForm" autocomplete="on">
+        <label id="gidWrap">Game ID
+          <input id="gid" name="gid" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. K7QP2M">
+        </label>
+        <label>Your name
+          <input id="uname" name="username" maxlength="16" autocomplete="username" placeholder="Shown to other players">
+        </label>
+        <label>Password
+          <input id="upass" name="password" type="password" maxlength="40" autocomplete="current-password" placeholder="Lets you get back in">
+        </label>
+        <p class="hint">If you drop out, enter the same Game ID, name and password to get back into your game.</p>
+        <button class="btn primary big" id="loginBtn" type="submit">Join game</button>
+        <p id="loginErr" class="err" role="alert"></p>
+      </form>
+    </div>
+    <p class="foot">Game data is temporary: it's deleted when the game ends, or after 1 hour without activity.</p>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="screen hidden">
+    <header class="topbar">
+      <button id="gidChip" class="chip" title="Share invite link"><span class="lbl">GAME</span><b id="gidText"></b><span class="share">⤴</span></button>
+      <div class="phase-box"><span id="phaseName"></span><span id="timer"></span></div>
+      <div class="top-actions">
+        <button id="voiceBtn" class="icon-btn" title="Join voice">🎙️<span class="tiny">Voice</span></button>
+        <button id="muteBtn" class="icon-btn hidden" title="Mute / unmute">🔊<span class="tiny">Mic on</span></button>
+        <button id="menuBtn" class="icon-btn" title="Menu">☰</button>
+      </div>
+    </header>
+    <div id="voiceBar" class="voice-bar hidden"></div>
+    <div id="connBar" class="conn-bar hidden">Reconnecting…</div>
+
+    <div id="menu" class="menu hidden">
+      <button data-menu="share">🔗 Share invite link</button>
+      <button data-menu="rules">📜 Rules</button>
+      <button data-menu="leave" class="danger">🚪 Leave game</button>
+    </div>
+
+    <main class="layout">
+      <div class="col main-col">
+        <div id="roleCard"></div>
+        <div id="banner" class="banner"></div>
+        <div id="lobbyPanel" class="card hidden"></div>
+        <div id="hostBar" class="host-bar hidden"></div>
+        <div class="card">
+          <div class="card-h"><h3>Players</h3><span id="pcount" class="muted"></span></div>
+          <ul id="players" class="players"></ul>
+          <div id="extraActions" class="extra"></div>
+        </div>
+      </div>
+      <div class="col chat-col">
+        <div class="card chat-card">
+          <div id="chatTabs" class="tabs"></div>
+          <div id="chatLog" class="chat-log" aria-live="polite"></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" maxlength="300" autocomplete="off" placeholder="Say something…">
+            <button class="btn primary" type="submit" id="sendBtn">Send</button>
+          </form>
+        </div>
+      </div>
+    </main>
+
+    <nav class="mobile-nav">
+      <button data-view="game" class="on">🎭 Game</button>
+      <button data-view="chat">💬 Chat <span id="navBadge" class="badge hidden"></span></button>
+    </nav>
+  </section>
+
+  <!-- ============ RULES ============ -->
+  <div id="rules" class="modal hidden">
+    <div class="card modal-card">
+      <h2>How to play</h2>
+      <p><b>The Mafia</b> secretly know each other. Each night they pick one player to kill.</p>
+      <p><b>The Doctor</b> protects one player each night. They can't protect the same person two nights in a row, and can protect themselves only once.</p>
+      <p><b>The Detective</b> investigates one player each night and learns whether that player is Mafia.</p>
+      <p><b>Villagers</b> have no power, only their judgement.</p>
+      <p><b>Night:</b> town chat and voice are closed. The Mafia talk in their own private channel. The Doctor and Detective act silently.</p>
+      <p><b>Day:</b> everyone discusses. Then everyone votes. The player with the most votes is out, unless it's a tie or "Skip" has as many votes. Roles are <b>never revealed</b> when someone dies.</p>
+      <p><b>Town wins</b> when every Mafia member is out. <b>Mafia wins</b> when they equal or outnumber the rest.</p>
+      <button class="btn primary" data-close>Got it</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="audioSink" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/voice.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: mafia-game
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Optional free TURN relay (helps voice work on mobile data). See README.
+      - key: TURN_CREDENTIALS_URL
+        sync: false
