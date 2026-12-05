@@ -208,6 +208,18 @@ function setup(n, settings = {}) {
     assert.equal(g.hostId, ps[2].id);
   });
 
+  await test('profile pictures: presets and small photos only', () => {
+    const { g, ps } = setup(4);
+    g.setAvatar(ps[0], 'p:3');
+    assert.equal(g.avatars()[ps[0].id], 'p:3');
+    g.setAvatar(ps[1], 'data:image/jpeg;base64,' + 'A'.repeat(4000));
+    assert.throws(() => g.setAvatar(ps[2], 'javascript:alert(1)'), GameError);
+    assert.throws(() => g.setAvatar(ps[2], 'data:image/svg+xml;base64,AAAA'), GameError);
+    assert.throws(() => g.setAvatar(ps[2], 'data:image/png;base64,' + 'A'.repeat(70000)), GameError);
+    g.setAvatar(ps[0], null);
+    assert.equal(Object.keys(g.avatars()).length, 1);
+  });
+
   await test('rejoin password check; no new joins after start', () => {
     const { g } = setup(5);
     const p = g.byName('p2');
@@ -331,6 +343,27 @@ function setup(n, settings = {}) {
     assert.notEqual(newHost.name, 'Host');
     assert.equal(newHost.alive, true);
     assert.equal(newHost.connected, true);
+  });
+
+  await test('host can close the game for everyone after it ends', async () => {
+    const cs = [];
+    let gid;
+    for (const n of ['H', 'A', 'B', 'C']) {
+      const c = await connect();
+      const r = n === 'H' ? await call(c, 'create', { name: n, password: 'x' }) : await call(c, 'join', { gameId: gid, name: n, password: 'x' });
+      gid = r.gameId;
+      c.gotEnded = null;
+      c.on('ended', (d) => { c.gotEnded = d.reason; });
+      cs.push(c);
+    }
+    assert.equal((await call(cs[0], 'close')).ok, false);           // not ended yet
+    games.get(gid).end('town', Date.now());
+    assert.equal((await call(cs[1], 'close')).ok, false);           // not the host
+    assert.ok(games.has(gid));
+    assert.ok((await call(cs[0], 'close')).ok);
+    await wait();
+    assert.ok(!games.has(gid));
+    for (const c of cs) assert.match(c.gotEnded || '', /closed the game/);
   });
 
   await test('inactive games are deleted after 1 hour', async () => {

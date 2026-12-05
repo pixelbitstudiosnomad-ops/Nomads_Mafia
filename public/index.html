@@ -10,24 +10,31 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎭</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700&family=Bangers&family=Nunito:wght@600;800&family=Limelight&family=Lato:wght@400;700&family=Cinzel:wght@700;900&family=Bebas+Neue&family=Special+Elite&family=Lobster&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body data-phase="login" data-view="game">
+<body data-phase="login" data-view="game" data-skin="godfather">
+  <div class="scene" id="scene" aria-hidden="true"></div>
+  <div class="floaters" id="floaters" aria-hidden="true"></div>
 
   <!-- ============ LOGIN ============ -->
   <section id="login" class="screen">
     <div class="brand">
-      <div class="mask">🎭</div>
+      <div class="mask" id="brandEmoji">🎩</div>
       <h1>MAFIA</h1>
-      <p>Trust no one.</p>
+      <p id="tagline">An offer you can't refuse.</p>
     </div>
+    <label class="skin-select">Theme <select id="skinSelect" aria-label="Theme"></select></label>
     <div class="card login-card">
       <div class="seg" role="tablist">
         <button type="button" data-mode="join" class="on">Join game</button>
         <button type="button" data-mode="create">Create game</button>
       </div>
       <form id="loginForm" autocomplete="on">
+        <div class="me-look">
+          <button type="button" class="av-btn" id="myAvBtn" aria-label="Choose your picture"></button>
+          <div><b>Your picture</b><small>Tap to pick a character or take a photo</small></div>
+        </div>
         <label id="gidWrap">Game ID
           <input id="gid" name="gid" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. K7QP2M">
         </label>
@@ -61,6 +68,9 @@
 
     <div id="menu" class="menu hidden">
       <button data-menu="share">🔗 Share invite link</button>
+      <button data-menu="avatar">🖼️ My picture</button>
+      <button data-menu="theme">🎨 Theme</button>
+      <button data-menu="sound" id="soundToggle">🔊 Sounds: on</button>
       <button data-menu="rules">📜 Rules</button>
       <button data-menu="leave" class="danger">🚪 Leave game</button>
     </div>
@@ -81,6 +91,8 @@
         <div class="card chat-card">
           <div id="chatTabs" class="tabs"></div>
           <div id="chatLog" class="chat-log" aria-live="polite"></div>
+          <div class="reacts sfx-row" id="sfxRow" aria-label="Sound effects"></div>
+          <div class="reacts" id="reacts"></div>
           <form id="chatForm" class="chat-form">
             <input id="chatInput" maxlength="300" autocomplete="off" placeholder="Say something…">
             <button class="btn primary" type="submit" id="sendBtn">Send</button>
@@ -110,10 +122,36 @@
     </div>
   </div>
 
+  <div id="skins" class="modal hidden">
+    <div class="card modal-card">
+      <h2>Pick a theme</h2>
+      <p class="muted" id="skinNote"></p>
+      <div class="skin-grid" id="skinGrid"></div>
+      <button class="btn" data-close>Close</button>
+    </div>
+  </div>
+  <div id="avModal" class="modal hidden">
+    <div class="card modal-card">
+      <h2>Your picture</h2>
+      <p class="muted">Pick a character, or use a photo of yourself. Everyone in your game sees it.</p>
+      <div class="av-actions">
+        <label class="btn primary" for="avCam">📷 Take photo</label>
+        <label class="btn" for="avFile">🖼️ Upload photo</label>
+        <button type="button" class="btn ghost" id="avNone">No picture</button>
+      </div>
+      <input type="file" id="avCam" accept="image/*" capture="user" hidden>
+      <input type="file" id="avFile" accept="image/*" hidden>
+      <div class="av-grid" id="avGrid"></div>
+      <button class="btn" data-close>Done</button>
+    </div>
+  </div>
+  <div id="fxRoot"></div>
+
   <div id="toast" class="toast"></div>
   <div id="audioSink" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/art.js"></script>
   <script src="/voice.js"></script>
   <script src="/app.js"></script>
 </body>

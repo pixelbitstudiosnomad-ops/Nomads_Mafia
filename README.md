@@ -10,8 +10,14 @@ It's free to host.
 - **Night:** Town chat and voice close. The Mafia get a **private text and voice channel** that only they can see and hear. The Doctor and Detective act silently.
 - **Day:** Everyone discusses in Town chat and Town voice. Then there's an open vote, with an option to skip. Eliminated players can listen but can't talk. They get their own Graveyard chat.
 - **Host:** Whoever creates the game is host. If the host dies, leaves, or is offline for more than 30 seconds, the host role passes to the next player in join order.
-- **Temporary data:** Everything is kept in server memory only. A game is deleted 15 minutes after it ends, or after **1 hour with no player activity**.
+- **Temporary data:** Everything is kept in server memory only. When a game ends, the host can **close it for everyone**, which deletes it immediately. Otherwise it's deleted 15 minutes after it ends, or after **1 hour with no player activity**.
 - **Works on phone and PC:** The layout adapts to the screen. On phones, the screen stays awake and gives a short vibration when the phase changes.
+- **6 themes, picked by the host for everyone:** 🎩 Old Mafia (default, with a photo backdrop and gold plate buttons), 🎭 Classic Noir, 🧢 Smoke & Steel, 🍝 La Famiglia, 🤡 Epic Funny and ⚔️ Mighty Legends. Each has its own drawn background scene, fonts, buttons, role icons and jokes.
+- **Pop-up moments:** a big animated moment for nightfall, deaths, saves, vote-outs and wins, with the victim's picture.
+- **Profile pictures:** each player picks one of 12 drawn characters, or takes or uploads a photo. The photo is shrunk to a tiny file.
+- **Sounds:** a gunshot and a funny dying line when someone is killed or voted out ("Arrrgh!", "Et tu, Brute?", "Traitor!"…), plus sound buttons in chat that everyone hears. Each player can turn sounds off under ☰.
+- **Chat extras:** quick emoji reactions, and themed wording for game messages.
+- **Host controls:** start, skip to voting, +30 s, end the game, new game with the same players, and close the game for everyone (which deletes it).
 
 ## Deploy it free (about 10 minutes)
 
@@ -71,7 +77,8 @@ To test voice between phones on the same Wi-Fi you need HTTPS, so it's easiest t
 
 - `server.js`: web server, real-time connections, login and rejoin, cleanup timers, voice relay
 - `game.js`: the rules (roles, night, voting, wins, host hand-over, who can see and hear what)
-- `public/`: the game page (`index.html`, `style.css`, `app.js`, `voice.js`)
+- `public/`: the game page (`index.html`, `style.css`, `app.js`, `voice.js`, `art.js` for the drawn scenes and characters, `img/` for the Old Mafia backdrop)
+- To use your own picture for a theme, put it in `public/img/` and point that theme's `.scene` background at it in `style.css`. See the Old Mafia section there.
 - `test/test.js`: automated tests
 
 ## Security notes

@@ -18,6 +18,181 @@
   const PHASE = { lobby: 'Lobby', night: 'Night', day: 'Day', vote: 'Voting', ended: 'Game over' };
   const CHANNEL = { town: 'Town', mafia: '🔪 Mafia', dead: '👻 Graveyard' };
 
+  // line icons (take the button's colour)
+  const svg = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    create: svg('<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M19 8v6M16 11h6"/>'),
+    join: svg('<path d="M14 4h5v16h-5"/><path d="M3 12h11M10 8l4 4-4 4"/>'),
+    play: svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'),
+    check: svg('<path d="M4.5 12.5l5 5L20 7"/>'),
+    cross: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+    vote: svg('<path d="M4 13h16v7H4z"/><path d="M8 13l3-8 5 2-2.4 6"/><path d="M9 17h6"/>'),
+    mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    micOff: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/>'),
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  };
+
+  // ---------- sound effects ----------
+  // Gunshots are synthesised with Web Audio; voices use the device's built-in speech.
+  // Nothing to download. Browsers only allow sound after the first tap, so we unlock on tap.
+  const SFX_KEY = 'mafia.sound.v1';
+  let soundOn = (() => { try { return localStorage.getItem(SFX_KEY) !== 'off'; } catch { return true; } })();
+  let actx = null;
+  let lastSfxAt = 0;
+  const AC = () => {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  };
+  document.addEventListener('pointerdown', () => {
+    AC();
+    if (window.speechSynthesis && !AC.primed) { AC.primed = true; try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch {} }
+  }, { capture: true });
+
+  function bang(at = 0, vol = 1, len = 0.55) {
+    const c = AC(); if (!c) return;
+    const t = c.currentTime + at;
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(3500, t); lp.frequency.exponentialRampToValueAtTime(300, t + len);
+    const g = c.createGain(); g.gain.setValueAtTime(1.3 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    src.connect(lp).connect(g).connect(c.destination); src.start(t);
+    const o = c.createOscillator(); const og = c.createGain();          // the low "thump"
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+    og.gain.setValueAtTime(0.9 * vol, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.3);
+  }
+  function tommyGun() { for (let i = 0; i < 9; i++) bang(i * 0.085, 0.55, 0.16); }
+  function slideWhistle(at = 0) {
+    const c = AC(); if (!c) return;
+    const t = c.currentTime + at; const o = c.createOscillator(); const g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1);
+  }
+  function say(text, { pitch = 1, rate = 1, delay = 0 } = {}) {
+    if (!window.speechSynthesis) return;
+    setTimeout(() => {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.pitch = pitch; u.rate = rate; u.volume = 1;
+        const en = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+        if (en.length) u.voice = en[Math.floor(Math.random() * en.length)];
+        speechSynthesis.speak(u);
+      } catch {}
+    }, delay);
+  }
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const DEATH_LINES = [
+    ['Arrrrgh!', { pitch: 0.6, rate: 0.75 }], ['Et tu, Brute?', { pitch: 0.8, rate: 0.8 }], ['Traitor!', { pitch: 0.7, rate: 0.9 }],
+    ['Nooooooo!', { pitch: 1.3, rate: 0.7 }], ['Tell my mother… I loved her pasta.', { pitch: 0.9, rate: 0.85 }],
+    ['I regret… nothing!', { pitch: 0.7, rate: 0.85 }], ['Ugh. Rude.', { pitch: 1.1, rate: 1 }], ['Avenge meee!', { pitch: 1.2, rate: 0.8 }],
+  ];
+  const OUT_LINES = [['Traitor!', { pitch: 0.7, rate: 0.9 }], ['Et tu, Brute?', { pitch: 0.8, rate: 0.8 }], ['You will regret this!', { pitch: 0.8, rate: 0.9 }], ['I was innocent! Probably.', { pitch: 1.1, rate: 0.95 }]];
+
+  // sound buttons players can send in chat: everyone in the game hears them
+  const SFX = {
+    '🔫 BANG!': () => bang(),
+    '💥 Rat-a-tat-tat!': () => tommyGun(),
+    '😵 Arrrgh!': () => { bang(); say('Arrrrgh!', { pitch: 0.55, rate: 0.7, delay: 250 }); },
+    '🗡️ Et tu, Brute?': () => say('Et tu, Brute?', { pitch: 0.8, rate: 0.75 }),
+    '🐀 TRAITOR!': () => say('Traitor!', { pitch: 0.65, rate: 0.85 }),
+    '🤌 Mamma mia!': () => say('Mamma mia!', { pitch: 1.2, rate: 0.9 }),
+    '😈 Mwahaha!': () => say('Mwa ha ha ha ha!', { pitch: 0.5, rate: 0.8 }),
+  };
+  function playSfx(fn) {
+    if (!soundOn) return;
+    const now = Date.now(); if (now - lastSfxAt < 500) return; lastSfxAt = now;
+    try { fn(); } catch {}
+  }
+  function deathSound(kind) {
+    playSfx(() => {
+      if (kind === 'kill') {
+        bang();
+        const [line, o] = rnd(DEATH_LINES);
+        say(line, { ...o, delay: 350 });
+        if (skinNow() === 'funny') slideWhistle(0.3);
+      } else if (kind === 'out') {
+        const [line, o] = rnd(OUT_LINES);
+        say(line, o);
+        if (skinNow() === 'funny') slideWhistle(0.1);
+      } else if (kind === 'mafia') { tommyGun(); say('Mwa ha ha ha ha!', { pitch: 0.5, rate: 0.8, delay: 900 }); }
+      else if (kind === 'town') say('Hooray! Justice!', { pitch: 1.2, rate: 1 });
+    });
+  }
+
+  // ---------- themes ----------
+  // Each theme: role icons, floating background decorations, quick reactions,
+  // pop-up moments ([emoji, title, subtitle]) and playful rewording of game messages.
+  const SKINS = {
+    noir: {
+      name: 'Classic Noir', emoji: '🎭', tag: 'Trust no one.', blurb: 'Moody black, red and gold.', sw: ['#0f0d0e', '#c8323c', '#d9a441'],
+      icons: { mafia: '🔪', doctor: '🩺', detective: '🕵️', villager: '🧑‍🌾' }, floaters: [],
+      react: ['😂', '😱', '🤔', '👀', '🔪', '🙏', '💀', '🤐'],
+      fx: { night: ['🌙', 'Night falls…', 'Close your eyes.'], kill: ['🔪', '{n} was killed', 'Their role stays a secret.'], safe: ['🩺', 'Nobody died', 'Someone was saved… or spared.'],
+        out: ['⚖️', '{n} was voted out', 'Their role stays a secret.'], none: ['🤷', 'Nobody was voted out', ''], town: ['🏆', 'The Town wins!', ''], mafia: ['🩸', 'The Mafia wins!', ''] },
+      say: [],
+    },
+    godfather: {
+      name: 'Old Mafia', emoji: '🎩', tag: 'An offer you can\'t refuse.', blurb: '1920s art deco, gold and jazz.', sw: ['#17100a', '#d8b450', '#8e1c1c'],
+      icons: { mafia: '🎩', doctor: '💉', detective: '🔎', villager: '🧺' }, floaters: ['🎩', '🌹', '🥃', '🎻', '💼', '🎲'],
+      react: ['😂', '😱', '🤨', '👀', '🎩', '🌹', '🐟', '🤐'],
+      fx: { night: ['🌃', 'The city sleeps…', 'Somewhere, a deal is being made.'], kill: ['🌹', '{n} sleeps with the fishes', 'Nothing personal. Just business. 🐟'],
+        safe: ['💉', 'The Doc patched someone up', 'Nobody died tonight.'], out: ['🚪', '{n} was run out of town', 'Don\'t come back.'],
+        none: ['🤝', 'No deal today', 'Nobody was voted out.'], town: ['🗽', 'The Family is finished!', 'The Town wins.'], mafia: ['🎩', 'The Family runs this town now', 'The Mafia wins.'] },
+      say: [[/was killed during the night\./, 'now sleeps with the fishes 🐟'], [/The town voted out (.+)\./, 'The town ran $1 out of town 🚪'], [/Nobody died last night\./, 'Nobody died last night. The Doc was busy 💉']],
+    },
+    funny: {
+      name: 'Epic Funny', emoji: '🤡', tag: 'Lie. Laugh. Repeat.', blurb: 'Cartoon chaos and chunky buttons.', sw: ['#2a1747', '#ffd23f', '#ff4f9a'],
+      icons: { mafia: '😈', doctor: '🩹', detective: '🔍', villager: '🐔' }, floaters: ['🍕', '🎈', '🦆', '🍝', '🎉', '🤡', '🐔'],
+      react: ['🤣', '😱', '🤡', '👀', '🍝', '🐔', '🙈', '🫠'],
+      fx: { night: ['😴', 'Bedtime, everybody!', 'No peeking 👀'], kill: ['🍝', '{n} got spaghettified!', 'Rest in pasta 🕯️'], safe: ['🩹', 'Doc saved the day!', 'Nobody died 🎉'],
+        out: ['🚀', '{n} got yeeted!', 'Bye bye 👋'], none: ['🐔', 'Nobody got yeeted', 'The town chickened out'], town: ['🎉', 'Town wins! Party time!', ''], mafia: ['😈', 'Mafia wins! Muahaha!', ''] },
+      say: [[/was killed during the night\./, 'got spaghettified overnight 🍝'], [/The town voted out (.+)\./, 'The town yeeted $1 into space 🚀'], [/Nobody died last night\./, 'Nobody died last night! 🎉'], [/No one was voted out\./, 'Nobody got yeeted 🐔']],
+    },
+    flatcap: {
+      name: 'Smoke & Steel', emoji: '🧢', tag: 'No fighting. Unless it\'s for the family.', blurb: '1920s industrial gang: brick, fog, brass.', sw: ['#121416', '#c9a55a', '#a33b2b'],
+      icons: { mafia: '🧢', doctor: '⚕️', detective: '🔦', villager: '⚒️' }, floaters: ['🧢', '🥃', '🐎', '🃏', '⚙️'],
+      react: ['😂', '😱', '🤨', '👀', '🧢', '🥃', '🃏', '🤐'],
+      fx: { night: ['🏭', 'The factory falls silent…', 'Fog rolls over the canal.'], kill: ['🧢', '{n} was done in', 'Nobody saw a thing.'],
+        safe: ['⚕️', 'Stitched up and still breathing', 'Nobody died tonight.'], out: ['🚂', '{n} is on the next train out', 'And don\'t come back.'],
+        none: ['🃏', 'The town folds', 'Nobody was voted out.'], town: ['🍻', 'The gang is broken!', 'The Town wins.'], mafia: ['🧢', 'The gang owns these streets', 'The Mafia wins.'] },
+      say: [[/was killed during the night\./, 'was done in down by the canal 🌫️'], [/The town voted out (.+)\./, 'The town put $1 on the next train out 🚂'], [/Nobody died last night\./, 'Nobody died last night. Stitched up and breathing ⚕️']],
+    },
+    famiglia: {
+      name: 'La Famiglia', emoji: '🍝', tag: 'Family first. Always.', blurb: 'Sicilian village: lemons, wine, gingham.', sw: ['#1c120e', '#f2c94c', '#c23b22'],
+      icons: { mafia: '🕴️', doctor: '💊', detective: '🧐', villager: '🍋' }, floaters: ['🍋', '🍝', '🍷', '🫒', '🛵', '🌹'],
+      react: ['😂', '😱', '🤌', '👀', '🍝', '🍷', '🍋', '🤐'],
+      fx: { night: ['🌙', 'Buonanotte…', 'The village sleeps.'], kill: ['🍷', '{n} won\'t be at Sunday dinner', 'Mamma mia… 🕯️'],
+        safe: ['💊', 'Saved by the dottore!', 'Nobody died tonight.'], out: ['🛵', '{n} was sent away on a Vespa', 'Ciao ciao! 👋'],
+        none: ['🤌', 'Nobody leaves', 'Che confusione!'], town: ['🍝', 'The village is free!', 'Mangiamo! The Town wins.'], mafia: ['🕴️', 'La Famiglia rules the village', 'The Mafia wins.'] },
+      say: [[/was killed during the night\./, 'won\'t be at Sunday dinner 🍷'], [/The town voted out (.+)\./, 'The village sent $1 away on a Vespa 🛵'], [/Nobody died last night\./, 'Nobody died last night. Grazie, dottore 💊'], [/No one was voted out\./, 'Nobody leaves. Che confusione 🤌']],
+    },
+    mighty: {
+      name: 'Mighty Legends', emoji: '⚔️', tag: 'Only the worthy survive.', blurb: 'Epic fantasy, bronze and steel.', sw: ['#0c1016', '#e0a84a', '#b3261e'],
+      icons: { mafia: '🗡️', doctor: '🛡️', detective: '👁️', villager: '🏰' }, floaters: ['✨', '⚔️', '🛡️', '👑', '🐉'],
+      react: ['😂', '😱', '🤔', '👀', '⚔️', '🛡️', '👑', '💀'],
+      fx: { night: ['🌑', 'Darkness rises…', 'The shadows hunt tonight.'], kill: ['⚔️', '{n} has fallen', 'A hero falls in the night.'], safe: ['🛡️', 'The Healer stood guard', 'None fell tonight.'],
+        out: ['👑', '{n} is banished!', 'The council has spoken.'], none: ['🛡️', 'The council is divided', 'None are banished.'], town: ['👑', 'The realm is saved!', 'The Town wins.'], mafia: ['🐉', 'Darkness rules the realm', 'The Mafia wins.'] },
+      say: [[/was killed during the night\./, 'has fallen in battle ⚔️'], [/The town voted out (.+)\./, 'The council banished $1 👑'], [/Nobody died last night\./, 'None fell last night. The shield held 🛡️']],
+    },
+  };
+  const SKIN_KEY = 'mafia.skin.v1';
+  let localSkin = (() => { try { const v = localStorage.getItem(SKIN_KEY); return SKINS[v] ? v : 'godfather'; } catch { return 'godfather'; } })();
+  const SKIN_ORDER = ['godfather', 'noir', 'flatcap', 'famiglia', 'funny', 'mighty'];   // Old Mafia is the default
+  let appliedSkin = '';
+  const skinNow = () => (st && SKINS[st.game.settings.theme] ? st.game.settings.theme : localSkin);
+  const S = () => SKINS[skinNow()];
+  const ico = (r) => S().icons[r] || ROLE[r].icon;
+
+  // ---------- profile pictures ----------
+  const AV_KEY = 'mafia.avatar.v1';
+  let myAvatar = (() => { try { return localStorage.getItem(AV_KEY) || null; } catch { return null; } })();
+  let avatars = {};   // playerId -> 'p:N' | data:image/...
+  const avOf = (id, name) => Art.avatar(avatars[id], name);
+
   // ---------- state ----------
   const socket = io({ transports: ['websocket', 'polling'] });
   let session = load(SESSION_KEY);
@@ -79,7 +254,7 @@
     mode = m;
     $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     $('#gidWrap').classList.toggle('hidden', m === 'create');
-    $('#loginBtn').textContent = m === 'create' ? 'Create game' : 'Join game';
+    $('#loginBtn').innerHTML = m === 'create' ? `${IC.create}Create game` : `${IC.join}Join game`;
     $('#upass').autocomplete = m === 'create' ? 'new-password' : 'current-password';
   }
   $$('.seg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -103,7 +278,9 @@
       save(LAST_KEY, { gameId: res.gameId, name: res.name });
       $('#upass').value = '';
       enterGame();
+      if (mode === 'create') emit('settings', { theme: localSkin });
       if (res.rejoined) toast(`Welcome back, ${res.name}!`);
+      sendAvatar();
     });
   });
 
@@ -121,6 +298,10 @@
     clearSession();
     st = null;
     chat = { town: [], mafia: [], dead: [] };
+    fxSeen = -1;
+    avatars = {};
+    fxQueue.length = 0;
+    $('#fxRoot').innerHTML = '';
     $('#lobbyPanel').dataset.built = '';
     showLogin(msg);
   }
@@ -155,6 +336,7 @@
       if (!res || !res.ok) return leaveToLogin(res && res.error);
       if (!inGame) enterGame();
       Voice.rejoin();
+      sendAvatar();
     });
   });
   socket.on('disconnect', () => { if (inGame) $('#connBar').classList.remove('hidden'); });
@@ -165,6 +347,12 @@
   socket.on('kicked', ({ reason }) => leaveToLogin(reason));
   socket.on('ended', ({ reason }) => leaveToLogin(reason));
 
+  socket.on('avatars', (map) => { avatars = map || {}; if (st) { renderPlayers(); renderChat(); } });
+  socket.on('avatar', ({ id, avatar }) => {
+    if (avatar) avatars[id] = avatar; else delete avatars[id];
+    if (st) { renderPlayers(); renderChat(); }
+  });
+
   socket.on('state', (s) => {
     st = s;
     clockOffset = s.serverNow - Date.now();
@@ -172,12 +360,14 @@
     Voice.update(s.voice, s.me.id);
   });
 
-  socket.on('chat:sync', (c) => { chat = c; renderChat(true); });
+  socket.on('chat:sync', (c) => { chat = c; watchFx(c.town || []); renderChat(true); });
   socket.on('chat:new', (m) => {
     const list = (chat[m.ch] ||= []);
     if (list.some((x) => x.id === m.id)) return;   // already received via chat:sync
     list.push(m);
     if (chat[m.ch].length > 200) chat[m.ch].shift();
+    if (m.ch === 'town') watchFx([m]);
+    if (m.type === 'msg' && SFX[m.text]) playSfx(SFX[m.text]);
     const visible = m.ch === tab && (view === 'chat' || window.innerWidth > 860);
     if (!visible && m.type === 'msg') unread[m.ch]++;
     renderChat(m.from === st?.me?.id);
@@ -189,6 +379,7 @@
   function render() {
     if (!st) return;
     const { game, me } = st;
+    applySkin();
     document.body.dataset.phase = game.phase;
     $('#gidText').textContent = game.id;
     $('#phaseName').textContent = PHASE[game.phase] + (game.round && game.phase !== 'ended' ? ` ${game.round}` : '');
@@ -231,7 +422,7 @@
     el.innerHTML = `
       <button class="role-card ${me.role} ${roleCovered ? 'covered' : ''} ${me.alive ? '' : 'dead'}" id="roleBtn">
         <span class="peek">${roleCovered ? 'Tap to show' : 'Tap to hide'}</span>
-        <div class="ri">${r.icon}</div>
+        <div class="ri">${ico(me.role)}</div>
         <div>
           <div class="rk">${game.phase === 'ended' ? 'You were' : 'You are'}</div>
           <div class="rn">${r.label}</div>
@@ -258,7 +449,7 @@
       b.classList.add(game.winner === 'town' ? 'win-town' : 'win-mafia');
       const won = (game.winner === 'mafia') === (me.role === 'mafia');
       html = `<h2>${game.winner === 'town' ? '🏆 Town wins' : '🩸 Mafia wins'}</h2>${won ? 'Your side won!' : 'Your side lost.'} All roles are now revealed below.
-        <div class="sub">This game's data will be deleted in 15 minutes${me.isHost ? ' unless you start a new game.' : '.'}</div>`;
+        <div class="sub">${me.isHost ? 'Start a new game, or close the game to delete it now. Otherwise it is deleted in 15 minutes.' : 'The host can start a new game or close it. Otherwise it is deleted in 15 minutes.'}</div>`;
     } else if (!me.alive) {
       html = `<b>👻 You are out of the game.</b><div class="sub">You can still listen during the day and talk with other eliminated players in the Graveyard. Don't reveal anything to the living!</div>`;
     } else if (game.phase === 'night') {
@@ -332,14 +523,14 @@
     $('#setupWho').textContent = me.isHost ? 'You are the host' : 'Host decides';
     const c = game.counts;
     const n = st.players.length;
-    const chips = [`🔪 ${c.mafia} Mafia`];
-    if (c.doctor) chips.push('🩺 1 Doctor');
-    if (c.detective) chips.push('🕵️ 1 Detective');
-    chips.push(`🧑‍🌾 ${Math.max(0, c.villager)} Villager${c.villager === 1 ? '' : 's'}`);
+    const chips = [`${ico('mafia')} ${c.mafia} Mafia`];
+    if (c.doctor) chips.push(`${ico('doctor')} 1 Doctor`);
+    if (c.detective) chips.push(`${ico('detective')} 1 Detective`);
+    chips.push(`${ico('villager')} ${Math.max(0, c.villager)} Villager${c.villager === 1 ? '' : 's'}`);
     $('#rolesSum').innerHTML = `With ${n} player${n === 1 ? '' : 's'}: ${chips.map((x) => `<span>${x}</span>`).join('')}`;
     const okCount = n >= game.minPlayers && c.mafia < n - c.mafia && c.villager >= 0;
     $('#lobbyActions').innerHTML = me.isHost
-      ? `<button class="btn primary big" id="startBtn" ${okCount ? '' : 'disabled'}>Start game</button>`
+      ? `<button class="btn primary big" id="startBtn" ${okCount ? '' : 'disabled'}>${IC.play}Start game</button>`
       : '';
     const sb = $('#startBtn');
     if (sb) sb.onclick = () => emit('start');
@@ -354,10 +545,19 @@
     let html = '<span class="lbl">👑 Host</span>';
     if (game.phase === 'day') html += '<button class="btn sm" data-h="skip">Start vote now</button>';
     if (timed) html += '<button class="btn sm" data-h="extend">+30s</button><button class="btn sm ghost" data-h="abort">End game</button>';
-    if (game.phase === 'ended') html += '<button class="btn sm primary" data-h="again">🔁 New game, same players</button>';
+    if (window.DEMO_MODE) html += '<button class="btn sm primary" data-h="restart">↺ Restart</button>';
+    if (game.phase === 'ended') {
+      html += '<button class="btn sm ghost" data-h="close">🛑 Close game for everyone</button>';
+      html += '<button class="btn sm primary" data-h="again">🔁 New game, same players</button>';
+    }
     bar.innerHTML = html;
     bar.querySelectorAll('[data-h]').forEach((btn) => btn.addEventListener('click', () => {
       const a = btn.dataset.h;
+      if (a === 'restart') { fxQueue.length = 0; $('#fxRoot').innerHTML = ''; emit('demoRestart'); return; }
+      if (a === 'close') {
+        if (confirm('Close this game for everyone? All players are sent out and the game data is deleted.')) emit('close');
+        return;
+      }
       if (a === 'abort' && !confirm('End this game for everyone and go back to the lobby?')) return;
       emit('host', { action: a });
     }));
@@ -385,14 +585,14 @@
       if (p.ready) tags.push('✅ ready');
       if (!p.alive) tags.push('💀 out');
       let roleTag = '';
-      if (p.role && (!isMe || game.phase === 'ended')) roleTag = `<span class="tag ${p.role}">${ROLE[p.role].icon} ${ROLE[p.role].label}</span>`;
+      if (p.role && (!isMe || game.phase === 'ended')) roleTag = `<span class="tag ${p.role}">${ico(p.role)} ${ROLE[p.role].label}</span>`;
       if (p.id in checks && game.phase !== 'ended') roleTag += checks[p.id] ? '<span class="tag mafia">🕵️ MAFIA</span>' : '<span class="tag innocent">🕵️ innocent</span>';
       let sub = '';
       if (mafiaPicks[p.id]) sub = `🔪 ${esc(mafiaPicks[p.id].join(', '))}`;
       if (voters[p.id]) sub = `🗳️ ${esc(voters[p.id].join(', '))}`;
       const target = (night && (night.save === p.id || night.check === p.id || (night.kills && night.kills[me.id] === p.id))) || votes?.[me.id] === p.id;
       return `<li class="pl ${p.alive ? '' : 'dead'} ${isMe ? 'me' : ''} ${target ? 'target' : ''}">
-        <div class="av ${p.connected ? 'on' : ''}" style="--h:${hue(p.name)}">${esc(p.name[0].toUpperCase())}</div>
+        <div class="av ${p.connected ? 'on' : ''}" style="--h:${hue(p.name)}" ${isMe ? 'data-myav title="Change your picture"' : ''}>${avOf(p.id, p.name)}</div>
         <div class="info">
           <div class="nm">${esc(p.name)}</div>
           <div class="meta">${tags.map(esc).join(' · ')} ${roleTag}</div>
@@ -403,6 +603,8 @@
       </li>`;
     }).join('');
 
+    const mine = $('#players [data-myav]');
+    if (mine) mine.onclick = openAv;
     $('#players').querySelectorAll('[data-act]').forEach((btn) => btn.addEventListener('click', () => {
       const { act, id } = btn.dataset;
       if (act === 'kick') { if (confirm(`Remove ${nameOf(id)} from the game?`)) emit('kick', { playerId: id }); return; }
@@ -432,7 +634,7 @@
         return night.check ? '' : btn('check', 'Investigate');
       }
     }
-    if (game.phase === 'vote' && !isMe) return btn('vote', votes?.[me.id] === p.id ? '✔ Voted' : 'Vote', votes?.[me.id] === p.id);
+    if (game.phase === 'vote' && !isMe) return btn('vote', votes?.[me.id] === p.id ? `${IC.check}Voted` : `${IC.vote}Vote`, votes?.[me.id] === p.id);
     return '';
   }
 
@@ -442,12 +644,12 @@
     let html = '';
     if (me.alive && game.phase === 'day') {
       const mine = st.players.find((p) => p.id === me.id)?.ready;
-      html = `<button class="btn ${mine ? 'sel' : 'primary'}" id="readyBtn">${mine ? '✅ Ready (tap to undo)' : 'Ready to vote'} · ${game.readyCount}/${game.aliveCount}</button>`;
+      html = `<button class="btn ${mine ? 'sel' : 'primary'}" id="readyBtn">${IC.check}${mine ? 'Ready (tap to undo)' : 'Ready to vote'} · ${game.readyCount}/${game.aliveCount}</button>`;
     }
     if (me.alive && game.phase === 'vote') {
       const skipN = Object.values(votes || {}).filter((v) => v === 'skip').length;
       const voted = Object.keys(votes || {}).length;
-      html = `<button class="btn ${votes?.[me.id] === 'skip' ? 'sel' : ''}" id="skipBtn">⏭️ Skip vote${skipN ? ` (${skipN})` : ''}</button>
+      html = `<button class="btn ${votes?.[me.id] === 'skip' ? 'sel' : ''}" id="skipBtn">${IC.cross}Skip vote${skipN ? ` (${skipN})` : ''}</button>
         <span class="muted" style="align-self:center;font-size:13px">${voted}/${game.aliveCount} voted</span>`;
     }
     if (me.role === 'detective' && st.checks && st.checks.length && game.phase !== 'ended') {
@@ -493,10 +695,11 @@
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     const msgs = chat[tab] || [];
     log.innerHTML = msgs.length ? msgs.map((m) => {
-      if (m.type === 'sys') return `<div class="m sys">${esc(m.text)}</div>`;
+      if (m.type === 'sys') return `<div class="m sys ${/Morning|voted out|wins/.test(m.text) ? 'hot' : ''}">${esc(reword(m.text))}</div>`;
       const mine = m.from === st.me.id;
       const time = new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      return `<div class="m ${mine ? 'mine' : ''}" style="--h:${hue(m.name)}"><b>${esc(m.name)}</b>${esc(m.text)}<time>${time}</time></div>`;
+      const big = SFX[m.text] ? 'sfx' : isEmojiOnly(m.text) ? 'big' : '';
+      return `<div class="m ${mine ? 'mine' : ''} ${big}" ${big === 'sfx' ? `data-sfx="${esc(m.text)}"` : ''} style="--h:${hue(m.name)}"><b><span class="mav">${avOf(m.from, m.name)}</span>${esc(m.name)}</b>${esc(m.text)}${big ? '' : `<time>${time}</time>`}</div>`;
     }).join('') : `<div class="chat-empty">${tab === 'mafia' ? 'Only the Mafia can see this channel.' : tab === 'dead' ? 'Only eliminated players can see this channel.' : 'No messages yet.'}</div>`;
     if (forceScroll || nearBottom) log.scrollTop = log.scrollHeight;
     renderChatInput();
@@ -508,6 +711,7 @@
     const input = $('#chatInput');
     const { game, me } = st;
     input.disabled = !can;
+    $$('#reacts button, #sfxRow button').forEach((b) => { b.disabled = !can; });
     $('#sendBtn').disabled = !can;
     let ph = 'Say something…';
     if (!can) {
@@ -537,11 +741,11 @@
     const mb = $('#muteBtn');
     const bar = $('#voiceBar');
     vb.classList.toggle('live', v.enabled);
-    vb.innerHTML = `🎙️<span class="tiny">${v.enabled ? 'Leave' : 'Voice'}</span>`;
+    vb.innerHTML = `${IC.mic}<span class="tiny">${v.enabled ? 'Leave' : 'Voice'}</span>`;
     vb.title = v.enabled ? 'Leave voice' : 'Join voice';
     mb.classList.toggle('hidden', !v.enabled || !v.hasMic);
     mb.classList.toggle('off', v.muted);
-    mb.innerHTML = v.muted ? '🔇<span class="tiny">Muted</span>' : '🔊<span class="tiny">Mic on</span>';
+    mb.innerHTML = v.muted ? `${IC.micOff}<span class="tiny">Muted</span>` : `${IC.mic}<span class="tiny">Mic on</span>`;
     if (!v.enabled) { bar.classList.add('hidden'); return; }
     bar.classList.remove('hidden');
     let text;
@@ -564,6 +768,15 @@
     const a = e.target.closest('[data-menu]')?.dataset.menu;
     if (a === 'share') share();
     if (a === 'rules') $('#rules').classList.remove('hidden');
+    if (a === 'theme') openSkins();
+    if (a === 'avatar') openAv();
+    if (a === 'sound') {
+      soundOn = !soundOn;
+      try { localStorage.setItem(SFX_KEY, soundOn ? 'on' : 'off'); } catch {}
+      $('#soundToggle').textContent = soundOn ? '🔊 Sounds: on' : '🔇 Sounds: off';
+      if (soundOn) { lastSfxAt = 0; playSfx(() => bang()); }
+      else if (window.speechSynthesis) speechSynthesis.cancel();
+    }
     if (a === 'leave') {
       const inPlay = st && ['night', 'day', 'vote'].includes(st.game.phase);
       if (!confirm(inPlay ? 'Leave this device? You stay in the game and can rejoin with your name and password.' : 'Leave this game?')) return;
@@ -593,5 +806,189 @@
   }
   $$('.mobile-nav button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
+  // ---------- themes: apply, pick ----------
+  function applySkin(force) {
+    const name = skinNow();
+    if (name === appliedSkin && !force) return;
+    appliedSkin = name;
+    const sk = SKINS[name];
+    document.body.dataset.skin = name;
+    $('#scene').innerHTML = Art.scene(name);
+    $('#brandEmoji').textContent = sk.emoji;
+    $('#tagline').textContent = sk.tag;
+    $('#floaters').innerHTML = sk.floaters.length ? Array.from({ length: 14 }, (_, i) => {
+      const e = sk.floaters[i % sk.floaters.length];
+      const st2 = `left:${(i * 7.3 + Math.random() * 6) % 100}%;--fs:${22 + Math.round(Math.random() * 26)}px;--dur:${24 + Math.random() * 22}s;--delay:${-Math.random() * 40}s;--rot:${Math.round(Math.random() * 160 - 80)}deg`;
+      return `<span style="${st2}">${e}</span>`;
+    }).join('') : '';
+    $('#sfxRow').innerHTML = Object.keys(SFX).map((t) => `<button type="button" data-e="${t}" title="Play for everyone">${t}</button>`).join('');
+    $('#reacts').innerHTML = sk.react.map((e) => `<button type="button" data-e="${e}" title="Send ${e}">${e}</button>`).join('');
+    const sel = $('#skinSelect');
+    if (!sel.options.length) sel.innerHTML = SKIN_ORDER.map((k) => `<option value="${k}">${SKINS[k].emoji} ${SKINS[k].name}${k === 'godfather' ? ' (default)' : ''}</option>`).join('');
+    sel.value = name;
+    renderSkinGrid();
+    if (st) { render(); renderChat(); }
+  }
+
+  function renderSkinGrid() {
+    const canPick = !st || st.me.isHost;
+    $('#skinNote').textContent = !st ? 'Your pick is used when you create a game.' : canPick ? 'You are the host: everyone sees the theme you pick.' : 'The host picks the theme for everyone.';
+    $('#skinGrid').innerHTML = SKIN_ORDER.map((k) => [k, SKINS[k]]).map(([k, v]) => `
+      <button type="button" class="skin-card ${k === skinNow() ? 'on' : ''}" data-skin="${k}" ${canPick ? '' : 'disabled'}>
+        <span class="se">${v.emoji}</span><b>${v.name}</b><small>${esc(v.blurb)}</small>
+        <span class="sw">${v.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
+      </button>`).join('');
+  }
+
+  function pickSkin(k) {
+    if (!SKINS[k]) return;
+    if (st) {
+      if (!st.me.isHost) return toast('The host picks the theme for everyone.');
+      emit('settings', { theme: k });
+    } else {
+      localSkin = k;
+      try { localStorage.setItem(SKIN_KEY, k); } catch {}
+      applySkin(true);
+    }
+  }
+  function openSkins() { renderSkinGrid(); $('#skins').classList.remove('hidden'); }
+  $('#skinSelect').addEventListener('change', (e) => pickSkin(e.target.value));
+  $('#skinGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-skin]'); if (b) { pickSkin(b.dataset.skin); $('#skins').classList.add('hidden'); } });
+  $('#skins').addEventListener('click', (e) => { if (e.target.id === 'skins' || e.target.hasAttribute('data-close')) $('#skins').classList.add('hidden'); });
+
+  // ---------- quick emoji reactions ----------
+  const sendReact = (e) => {
+    const b = e.target.closest('[data-e]');
+    if (b && st && st.chat.write[tab]) emit('chat', { channel: tab, text: b.dataset.e });
+  };
+  $('#reacts').addEventListener('click', sendReact);
+  $('#sfxRow').addEventListener('click', sendReact);
+  // tap a sound message to hear it again
+  $('#chatLog').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-sfx]');
+    if (!m || !SFX[m.dataset.sfx]) return;
+    lastSfxAt = 0;
+    playSfx(SFX[m.dataset.sfx]);
+    m.classList.remove('playing'); void m.offsetWidth; m.classList.add('playing');
+  });
+  function isEmojiOnly(t) { return t.length <= 12 && /^[\p{Extended_Pictographic}‍️\s]+$/u.test(t); }
+
+  // ---------- themed wording of game messages ----------
+  function reword(text) {
+    let t = text;
+    for (const [re, to] of S().say) t = t.replace(re, to);
+    return t;
+  }
+
+  // ---------- pop-up moments ----------
+  let fxSeen = -1;           // highest message id already considered
+  const fxQueue = [];
+  let fxBusy = false;
+  function watchFx(msgs) {
+    const fresh = msgs.filter((m) => m.type === 'sys' && m.id > fxSeen);
+    if (fxSeen < 0) { fxSeen = Math.max(0, ...msgs.map((m) => m.id)); return; }   // don't replay history on join
+    for (const m of fresh) {
+      fxSeen = Math.max(fxSeen, m.id);
+      const t = m.text;
+      let k = null; let n = '';
+      if (/^🌙 Night \d+/.test(t)) k = 'night';
+      else if ((n = (t.match(/Morning\. (.+) was killed/) || [])[1])) k = 'kill';
+      else if (/Nobody died last night/.test(t)) k = 'safe';
+      else if ((n = (t.match(/The town voted out (.+)\.$/) || [])[1])) k = 'out';
+      else if (/No one was voted out/.test(t)) k = 'none';
+      else if (/Town wins/.test(t)) k = 'town';
+      else if (/Mafia wins/.test(t)) k = 'mafia';
+      if (k) fxQueue.push([k, n || '']);
+    }
+    while (fxQueue.length > 2) fxQueue.shift();
+    playFx();
+  }
+
+  function playFx() {
+    if (fxBusy || !fxQueue.length) return;
+    fxBusy = true;
+    const [k, n] = fxQueue.shift();
+    const sk = S();
+    const [emo, title, sub] = sk.fx[k];
+    const isMe = st && n && n === st.me.name;
+    const victim = n && st ? st.players.find((q) => q.name === n) : null;
+    const vAv = victim && avatars[victim.id] ? `<div class="fx-av ${k === 'kill' || k === 'out' ? 'gone' : ''}">${avOf(victim.id, victim.name)}</div>` : '';
+    const who = isMe ? 'You' : n;
+    const fixed = isMe ? title.replace('{n} was', 'You were').replace('{n} is', 'You are').replace('{n} has', 'You have').replace('{n}', 'You') : title.replace('{n}', who);
+    const party = k === 'town' || k === 'mafia' || skinNow() === 'funny';
+    const pool = sk.floaters.length ? sk.floaters : ['✨', '🎉'];
+    const bits = party ? Array.from({ length: 16 }, (_, i) => {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 140 + Math.random() * 160;
+      return `<span class="bit" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--r:${Math.round(Math.random() * 360)}deg">${k === 'town' ? '🎉' : pool[i % pool.length]}</span>`;
+    }).join('') : '';
+    const root = $('#fxRoot');
+    root.innerHTML = `<div class="fx" role="status"><div class="fx-box"><div class="fx-emoji-wrap"><div class="fx-emoji">${emo}</div>${vAv}</div><div class="fx-text">${esc(fixed)}</div>${(isMe && k === 'kill') || (isMe && k === 'out') ? '<div class="fx-sub">You can still watch, and chat in the Graveyard 👻</div>' : sub ? `<div class="fx-sub">${esc(sub)}</div>` : ''}</div>${bits}</div>`;
+    if (navigator.vibrate && (k === 'kill' || k === 'out')) navigator.vibrate([60, 40, 120]);
+    if (k === 'kill' || k === 'out' || k === 'town' || k === 'mafia') deathSound(k);
+    const box = root.firstElementChild;
+    let done = false;
+    const close = () => {
+      if (done) return;
+      done = true;
+      box.classList.add('out');
+      setTimeout(() => { if (root.firstElementChild === box) root.innerHTML = ''; fxBusy = false; playFx(); }, 350);
+    };
+    box.addEventListener('click', close);
+    setTimeout(close, k === 'town' || k === 'mafia' ? 3200 : 2400);
+  }
+
+  // ---------- profile picture picker ----------
+  function renderMyAv() { $('#myAvBtn').innerHTML = Art.avatar(myAvatar, $('#uname').value || session?.name || '?'); }
+  function openAv() {
+    $('#avGrid').innerHTML = Art.presets.map((p, i) => `
+      <div class="av-cell"><button type="button" class="av-pick ${myAvatar === 'p:' + i ? 'on' : ''}" data-av="p:${i}" aria-label="${esc(p.name)}">${Art.avatar('p:' + i)}</button>${esc(p.name)}</div>`).join('');
+    $('#avModal').classList.remove('hidden');
+  }
+  function setMyAvatar(v) {
+    myAvatar = v;
+    try { if (v) localStorage.setItem(AV_KEY, v); else localStorage.removeItem(AV_KEY); } catch {}
+    renderMyAv();
+    sendAvatar();
+  }
+  function sendAvatar() { if (session && st !== undefined) socket.emit('avatar', { avatar: myAvatar }, () => {}); }
+  $('#avGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-av]');
+    if (!b) return;
+    setMyAvatar(b.dataset.av);
+    $$('#avGrid .av-pick').forEach((x) => x.classList.toggle('on', x === b));
+  });
+  $('#avNone').addEventListener('click', () => { setMyAvatar(null); $$('#avGrid .av-pick').forEach((x) => x.classList.remove('on')); });
+  $('#avModal').addEventListener('click', (e) => { if (e.target.id === 'avModal' || e.target.hasAttribute('data-close')) $('#avModal').classList.add('hidden'); });
+  $('#myAvBtn').addEventListener('click', openAv);
+  $('#uname').addEventListener('input', () => { if (!myAvatar) renderMyAv(); });
+
+  // Photo: crop to a square, shrink to 112 px and compress, so it's tiny to send.
+  async function usePhoto(file) {
+    if (!file) return;
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = c.height = 112;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 112, 112);
+      URL.revokeObjectURL(url);
+      setMyAvatar(c.toDataURL('image/jpeg', 0.8));
+      $$('#avGrid .av-pick').forEach((x) => x.classList.remove('on'));
+      $('#avModal').classList.add('hidden');
+      toast('Looking good! 📸');
+    } catch {
+      toast('That photo couldn\'t be read. Try another one.', true);
+    }
+  }
+  $('#avCam').addEventListener('change', (e) => { usePhoto(e.target.files[0]); e.target.value = ''; });
+  $('#avFile').addEventListener('change', (e) => { usePhoto(e.target.files[0]); e.target.value = ''; });
+
+  $('#voiceBtn').innerHTML = `${IC.mic}<span class="tiny">Voice</span>`;
+  $('#menuBtn').innerHTML = IC.menu;
+  $('#soundToggle').textContent = soundOn ? '🔊 Sounds: on' : '🔇 Sounds: off';
+  renderMyAv();
+  applySkin(true);
   if (!session) showLogin();
 })();

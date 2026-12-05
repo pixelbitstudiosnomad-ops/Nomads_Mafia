@@ -27,7 +27,7 @@ app.get('/healthz', (req, res) => res.type('text').send('ok'));
 app.get('/api/ice', async (req, res) => res.json(await getIceServers()));
 
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 20000, pingTimeout: 25000, maxHttpBufferSize: 64 * 1024 });
+const io = new Server(server, { pingInterval: 20000, pingTimeout: 25000, maxHttpBufferSize: 96 * 1024 });
 
 // ---------- ICE (STUN/TURN) servers for voice ----------
 let turnCache = { at: 0, list: [] };
@@ -134,6 +134,7 @@ function attach(socket, game, p) {
   p.voiceOn = false;
   game.lastActivity = Date.now();
   socket.emit('chat:sync', game.chatFor(p));
+  socket.emit('avatars', game.avatars());
   sync(game);
   return { ok: true, gameId: game.id, token: p.token, playerId: p.id, name: p.name };
 }
@@ -224,6 +225,19 @@ io.on('connection', (socket) => {
     game.removePlayer(t.id, now, 'was removed by the host');
     seats.delete(seatKey(game.id, t.id));
     if (s) { s.data = {}; s.emit('kicked', { reason: 'The host removed you from the game.' }); }
+  });
+
+  // Host closes the game for everyone after it ends: all game data is deleted at once.
+  on('close', (game, p) => {
+    if (!game.isHost(p)) throw new GameError('Only the host can close the game.');
+    if (game.phase !== 'ended') throw new GameError('You can close the game once it has ended.');
+    destroy(game, `${p.name} (host) closed the game. All game data has been deleted.`);
+  });
+
+  // Profile picture: sent once to everyone in the game (not inside every state update).
+  on('avatar', (game, p, d) => {
+    game.setAvatar(p, d.avatar);
+    for (const q of game.players) { const s = socketOf(game, q); if (s) s.emit('avatar', { id: p.id, avatar: p.avatar }); }
   });
 
   on('settings', (game, p, d) => game.updateSettings(p, d));

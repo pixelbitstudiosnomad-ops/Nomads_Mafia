@@ -17,8 +17,8 @@
   --display: 'Playfair Display', Georgia, serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
-body[data-phase="night"] { --bg: #0a0c15; --bg-glow: rgba(70, 90, 200, .20); --panel: #121522; --panel-2: #191d2e; --line: #262c45; --accent: #5b6fe0; --accent-2: #7d8df0; }
-body[data-phase="day"], body[data-phase="vote"] { --bg: #14100c; --bg-glow: rgba(217, 164, 65, .14); --panel: #1c1712; --panel-2: #241e17; --line: #3a3026; }
+body[data-skin="noir"][data-phase="night"] { --bg: #0a0c15; --bg-glow: rgba(70, 90, 200, .20); --panel: #121522; --panel-2: #191d2e; --line: #262c45; --accent: #5b6fe0; --accent-2: #7d8df0; }
+body[data-skin="noir"][data-phase="day"], body[data-skin="noir"][data-phase="vote"] { --bg: #14100c; --bg-glow: rgba(217, 164, 65, .14); --panel: #1c1712; --panel-2: #241e17; --line: #3a3026; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -33,6 +33,7 @@ button { cursor: pointer; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 h1, h2, h3 { margin: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- common ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; transition: background-color .8s, border-color .8s; }
@@ -209,3 +210,290 @@ h1, h2, h3 { margin: 0; }
   .icon-btn .tiny { display: none; }
   .icon-btn { min-width: 40px; height: 40px; }
 }
+
+/* =====================================================================
+   THEMES  (body[data-skin])
+   noir: classic noir (default) · godfather: 1920s old mafia, art deco
+   funny: cartoon party, chunky buttons · mighty: epic fantasy, bronze
+   Each theme: colours, fonts, buttons, a faded background pattern,
+   floating decorations and its own pop-up animation.
+   ===================================================================== */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: var(--pattern, none); background-size: var(--pattern-size, 80px); opacity: var(--pattern-op, 0); }
+h1, h2, #phaseName, .role-card .rn, .banner h2, .fx-text { font-family: var(--display); }
+.floaters { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.floaters span { position: absolute; bottom: -60px; font-size: var(--fs, 28px); opacity: var(--float-op, .1); animation: floatUp var(--dur, 30s) linear infinite; animation-delay: var(--delay, 0s); filter: saturate(.7); }
+@keyframes floatUp { from { transform: translateY(0) rotate(0); } to { transform: translateY(-115vh) rotate(var(--rot, 40deg)); } }
+
+/* ---------- Old Mafia (1920s) ---------- */
+body[data-skin="godfather"] {
+  --bg: #17100a; --bg-night: #0c0a0d; --bg-glow: rgba(201, 162, 39, .16);
+  --panel: #21170f; --panel-2: #2b1f14; --line: #5a4422; --text: #f2e6cc; --muted: #b5a07a;
+  --accent: #8e1c1c; --accent-2: #a82424; --gold: #d8b450; --ok: #6b8f3a;
+  --display: 'Limelight', 'Playfair Display', Georgia, serif; --font: 'Lato', 'Inter', system-ui, sans-serif; --radius: 6px;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40'%3E%3Cg fill='none' stroke='%23d8b450' stroke-width='1.2'%3E%3Cpath d='M0 40a40 40 0 0 1 80 0M10 40a30 30 0 0 1 60 0M20 40a20 20 0 0 1 40 0M30 40a10 10 0 0 1 20 0'/%3E%3C/g%3E%3C/svg%3E");
+  --pattern-size: 80px 40px; --pattern-op: .06; --float-op: .09;
+}
+body[data-skin="godfather"][data-phase="night"] { --bg: var(--bg-night); --bg-glow: rgba(120, 30, 30, .22); }
+body[data-skin="godfather"] .card, body[data-skin="godfather"] .role-card, body[data-skin="godfather"] .banner { box-shadow: inset 0 0 0 3px var(--panel), inset 0 0 0 4px rgba(216, 180, 80, .28); }
+body[data-skin="godfather"] .btn { border: 1px solid var(--gold); background: transparent; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-size: .86em; border-radius: 3px; }
+body[data-skin="godfather"] .btn.primary { background: linear-gradient(180deg, #e3c264, #a7811f); color: #1d1408; border-color: #f0d98c; }
+body[data-skin="godfather"] .btn.sel { background: var(--accent); color: #f7e7c4; border-color: #d24a4a; }
+body[data-skin="godfather"] .brand h1 { letter-spacing: .1em; color: var(--gold); text-shadow: 0 2px 0 #5a4422, 0 0 30px rgba(216, 180, 80, .25); }
+body[data-skin="godfather"] .pl .av { background: #3a2a18; border: 1px solid var(--gold); color: var(--gold); }
+body[data-skin="godfather"] .tabs button.on { border-bottom-color: var(--gold); }
+
+/* ---------- Epic Funny ---------- */
+body[data-skin="funny"] {
+  --bg: #2a1747; --bg-night: #120d33; --bg-glow: rgba(255, 79, 154, .25);
+  --panel: #3a2163; --panel-2: #4a2c7a; --line: #1b0f33; --text: #fff8ec; --muted: #d6c3f5;
+  --accent: #ff4f9a; --accent-2: #ff76b2; --gold: #ffd23f; --ok: #3ddc84;
+  --display: 'Bangers', 'Impact', system-ui, sans-serif; --font: 'Nunito', 'Inter', system-ui, sans-serif; --radius: 20px;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffd23f' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M15 20q8-10 16 0t16 0'/%3E%3Ccircle cx='90' cy='25' r='5'/%3E%3Cpath d='M70 80l6 12 13 2-10 9 3 13-12-7-12 7 3-13-10-9 13-2z'/%3E%3Cpath d='M20 95l10-10M20 85l10 10'/%3E%3C/g%3E%3C/svg%3E");
+  --pattern-size: 120px; --pattern-op: .08; --float-op: .16;
+}
+body[data-skin="funny"][data-phase="night"] { --bg: var(--bg-night); --bg-glow: rgba(90, 120, 255, .3); }
+body[data-skin="funny"] .card, body[data-skin="funny"] .role-card, body[data-skin="funny"] .banner { border: 3px solid var(--line); box-shadow: 0 6px 0 var(--line); }
+body[data-skin="funny"] .btn { border: 3px solid var(--line); box-shadow: 0 4px 0 var(--line); font-weight: 800; border-radius: 14px; background: #6b46a8; }
+body[data-skin="funny"] .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+body[data-skin="funny"] .btn.primary { background: var(--gold); color: #2a1747; }
+body[data-skin="funny"] .btn.primary:hover { background: #ffe066; }
+body[data-skin="funny"] .btn.sel { background: var(--ok); color: #0d2a19; }
+body[data-skin="funny"] .brand h1 { color: var(--gold); letter-spacing: .06em; transform: rotate(-3deg); text-shadow: 4px 4px 0 var(--accent), 8px 8px 0 var(--line); }
+body[data-skin="funny"] .brand p { font-family: var(--display); font-style: normal; letter-spacing: .06em; color: var(--accent-2); }
+body[data-skin="funny"] .role-card .ri { animation: wobble 2.6s ease-in-out infinite; }
+body[data-skin="funny"] .role-card .rn { letter-spacing: .04em; font-size: 32px; }
+body[data-skin="funny"] .pl { border: 2px solid var(--line); }
+body[data-skin="funny"] .m { border: 2px solid var(--line); }
+body[data-skin="funny"] .votes-n { background: var(--gold); color: #2a1747; transform: rotate(-6deg); }
+@keyframes wobble { 0%, 100% { transform: rotate(-8deg) scale(1); } 50% { transform: rotate(8deg) scale(1.12); } }
+
+/* ---------- Mighty Legends ---------- */
+body[data-skin="mighty"] {
+  --bg: #0c1016; --bg-night: #06070c; --bg-glow: rgba(205, 127, 50, .16);
+  --panel: #141a23; --panel-2: #1b2330; --line: #3d3424; --text: #ece3cf; --muted: #a49a86;
+  --accent: #b3261e; --accent-2: #d03a30; --gold: #e0a84a; --ok: #4fa36b;
+  --display: 'Cinzel', 'Playfair Display', Georgia, serif; --font: 'Inter', system-ui, sans-serif; --radius: 8px;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23e0a84a' stroke-width='1'%3E%3Cpath d='M32 4l28 28-28 28L4 32z'/%3E%3Cpath d='M32 18l14 14-14 14-14-14z'/%3E%3Ccircle cx='32' cy='32' r='2'/%3E%3C/g%3E%3C/svg%3E");
+  --pattern-size: 64px; --pattern-op: .05; --float-op: .1;
+}
+body[data-skin="mighty"][data-phase="night"] { --bg: var(--bg-night); --bg-glow: rgba(80, 60, 160, .22); }
+body[data-skin="mighty"] .card, body[data-skin="mighty"] .role-card, body[data-skin="mighty"] .banner { border-color: #4a3d26; box-shadow: inset 0 1px 0 rgba(224, 168, 74, .18), 0 10px 30px rgba(0, 0, 0, .35); }
+body[data-skin="mighty"] .btn { background: linear-gradient(180deg, #2a3342, #161c26); border: 1px solid #5b4a2e; color: #ecd9a8; text-transform: uppercase; letter-spacing: .06em; font-size: .86em; }
+body[data-skin="mighty"] .btn.primary { background: linear-gradient(180deg, #f0c06a, #a8711e); color: #1a1208; border-color: #f6d999; text-shadow: 0 1px 0 rgba(255, 255, 255, .3); }
+body[data-skin="mighty"] .btn.sel { background: linear-gradient(180deg, #5fbf7f, #2f7a4a); color: #fff; border-color: #8fe0a9; }
+body[data-skin="mighty"] .brand h1 { letter-spacing: .16em; background: linear-gradient(180deg, #fff3c9, #e0a84a 55%, #8a5a18); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #2a1d0b); }
+body[data-skin="mighty"] .role-card .rn { text-transform: uppercase; letter-spacing: .06em; }
+body[data-skin="mighty"] .pl .av { background: linear-gradient(180deg, #3b4556, #1d2430); border: 1px solid #5b4a2e; }
+
+/* ---------- theme picker ---------- */
+.skin-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.skin-chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 12px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.skin-chip.on { color: var(--text); border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 35%, transparent); }
+.skin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.skin-card { text-align: left; border: 2px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel-2); }
+.skin-card.on { border-color: var(--gold); }
+.skin-card .se { font-size: 28px; }
+.skin-card b { display: block; margin-top: 4px; }
+.skin-card small { color: var(--muted); }
+.skin-card .sw { display: flex; gap: 4px; margin-top: 8px; }
+.skin-card .sw i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); }
+
+/* ---------- event pop-ups ("gif" moments) ---------- */
+.fx { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); cursor: pointer; animation: fxIn .25s ease-out; padding: 20px; }
+.fx.out { animation: fxOut .35s ease-in forwards; }
+.fx-box { text-align: center; max-width: 520px; }
+.fx-emoji { font-size: clamp(90px, 26vw, 150px); line-height: 1; display: inline-block; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .5)); }
+.fx-text { font-size: clamp(26px, 7vw, 42px); font-weight: 900; line-height: 1.1; margin-top: 14px; color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, .5); text-wrap: balance; }
+.fx-sub { color: rgba(255, 255, 255, .75); margin-top: 8px; font-size: 15px; }
+.fx .bit { position: fixed; left: 50%; top: 45%; font-size: 28px; pointer-events: none; animation: burst 1.4s cubic-bezier(.15, .7, .3, 1) forwards; }
+@keyframes burst { from { transform: translate(-50%, -50%) scale(.4); opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); opacity: 0; } }
+@keyframes fxIn { from { opacity: 0; } }
+@keyframes fxOut { to { opacity: 0; } }
+/* per-theme pop-up motion */
+.fx-emoji { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+body[data-skin="funny"] .fx-emoji { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1) both, jiggle .5s .6s ease-in-out 3; }
+body[data-skin="funny"] .fx-text { color: var(--gold); text-shadow: 3px 3px 0 var(--accent), 6px 6px 0 #1b0f33; transform: rotate(-2deg); letter-spacing: .03em; }
+body[data-skin="godfather"] .fx { background: radial-gradient(circle, rgba(40, 25, 10, .55), rgba(0, 0, 0, .9)); }
+body[data-skin="godfather"] .fx-emoji { animation: slowZoom 2.4s ease-out both; filter: sepia(.4) drop-shadow(0 10px 30px rgba(0, 0, 0, .6)); }
+body[data-skin="godfather"] .fx-text { color: var(--gold); }
+body[data-skin="mighty"] .fx-emoji { animation: slam .55s cubic-bezier(.3, 1.8, .5, 1) both, glow 1.2s .5s ease-in-out infinite alternate; }
+body[data-skin="mighty"] .fx-text { background: linear-gradient(180deg, #fff3c9, #e0a84a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; text-transform: uppercase; letter-spacing: .06em; }
+@keyframes pop { from { transform: scale(0) rotate(-20deg); } }
+@keyframes jiggle { 50% { transform: rotate(12deg) scale(1.08); } }
+@keyframes slowZoom { from { transform: scale(.7); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1.05); } }
+@keyframes slam { from { transform: scale(3); opacity: 0; } }
+@keyframes glow { to { filter: drop-shadow(0 0 24px rgba(240, 192, 106, .8)); } }
+
+/* ---------- chat extras ---------- */
+.reacts { display: flex; gap: 4px; padding: 8px 10px 0; overflow-x: auto; scrollbar-width: none; }
+.reacts button { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; font-size: 19px; width: 40px; height: 36px; transition: transform .1s; }
+.reacts button:active { transform: scale(1.25); }
+.reacts button:disabled { opacity: .35; }
+.m.big { background: none; border: 0 !important; font-size: 38px; padding: 0 4px; line-height: 1.15; animation: pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.m.big b { font-size: 12px; }
+.m.sys.hot { color: var(--text); font-weight: 600; }
+
+/* ---------- background scenes ---------- */
+.scene { position: fixed; left: 0; right: 0; bottom: 0; height: min(62vh, 560px); z-index: -1; pointer-events: none; opacity: var(--scene-op, .5);
+  -webkit-mask-image: linear-gradient(to top, #000 55%, transparent); mask-image: linear-gradient(to top, #000 55%, transparent); transition: opacity .8s; }
+.scene svg { width: 100%; height: 100%; display: block; }
+body { --s1: #1a1720; --s2: #26212b; --s3: #d9a441; --s4: #8e1c1c; }
+body[data-phase="night"] .scene { opacity: calc(var(--scene-op, .5) * .75); filter: saturate(.6) brightness(.8); }
+body[data-skin="godfather"] { --s1: #2a1d12; --s2: #3a2817; --s3: #d8b450; --scene-op: .55; }
+body[data-skin="funny"] { --s1: #3a2163; --s2: #ff4f9a; --s3: #ffd23f; --s4: #b06bff; --scene-op: .42; }
+body[data-skin="mighty"] { --s1: #161c27; --s2: #222b3a; --s3: #e0a84a; --s4: #8e2a22; --scene-op: .6; }
+
+/* ---------- Smoke & Steel (1920s industrial gang) ---------- */
+body[data-skin="flatcap"] {
+  --bg: #121416; --bg-night: #0a0b0d; --bg-glow: rgba(201, 165, 90, .12);
+  --panel: #1b1f23; --panel-2: #23282d; --line: #3b4148; --text: #e8e4dc; --muted: #a39d92;
+  --accent: #a33b2b; --accent-2: #bf4a37; --gold: #c9a55a; --ok: #6f8f5a;
+  --display: 'Bebas Neue', 'Oswald', Impact, sans-serif; --font: 'Inter', system-ui, sans-serif; --radius: 4px;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'%3E%3Cg fill='none' stroke='%23c9a55a' stroke-width='1'%3E%3Cpath d='M0 .5h60M0 15.5h60M15 .5v15M45 .5v15M30 15.5v15M0 15.5v15'/%3E%3C/g%3E%3C/svg%3E");
+  --pattern-size: 60px 30px; --pattern-op: .05; --float-op: .1;
+  --s1: #23272b; --s2: #2f3439; --s3: #c9a55a; --scene-op: .7;
+}
+body[data-skin="flatcap"][data-phase="night"] { --bg: var(--bg-night); --bg-glow: rgba(90, 100, 120, .18); }
+body[data-skin="flatcap"] .card, body[data-skin="flatcap"] .role-card, body[data-skin="flatcap"] .banner { border: 1px solid var(--line); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .03), 0 8px 24px rgba(0, 0, 0, .35); background-image: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 40%); }
+body[data-skin="flatcap"] .btn { border: 2px solid #4a5159; background: #2a3036; color: #e8e4dc; text-transform: uppercase; letter-spacing: .1em; font-size: .82em; border-radius: 2px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .35); }
+body[data-skin="flatcap"] .btn.primary { background: var(--accent); border-color: #d3624f; color: #fff; }
+body[data-skin="flatcap"] .btn.sel { background: var(--gold); color: #1a1609; border-color: #e2c784; }
+body[data-skin="flatcap"] .brand h1 { letter-spacing: .3em; font-size: clamp(56px, 15vw, 88px); color: var(--text); text-shadow: 0 3px 0 #000; }
+body[data-skin="flatcap"] .brand p { font-family: 'Special Elite', 'Courier New', monospace; font-style: normal; color: var(--gold); }
+body[data-skin="flatcap"] #phaseName, body[data-skin="flatcap"] .role-card .rn { letter-spacing: .08em; }
+body[data-skin="flatcap"] .role-card .rn { font-size: 34px; }
+body[data-skin="flatcap"] .fx-text { letter-spacing: .06em; color: var(--text); }
+
+/* ---------- La Famiglia (Sicilian village) ---------- */
+body[data-skin="famiglia"] {
+  --bg: #1c120e; --bg-night: #110c12; --bg-glow: rgba(242, 201, 76, .16);
+  --panel: #2a1a14; --panel-2: #36231a; --line: #5c3a28; --text: #f7ead9; --muted: #c9ac90;
+  --accent: #c23b22; --accent-2: #d8513a; --gold: #f2c94c; --ok: #6a9a3a;
+  --display: 'Lobster', 'Playfair Display', Georgia, serif; --font: 'Lato', 'Inter', system-ui, sans-serif; --radius: 14px;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='%23c23b22'%3E%3Crect width='20' height='20' opacity='.6'/%3E%3Crect x='20' y='20' width='20' height='20' opacity='.6'/%3E%3Crect x='20' width='20' height='20' opacity='.25'/%3E%3Crect y='20' width='20' height='20' opacity='.25'/%3E%3C/g%3E%3C/svg%3E");
+  --pattern-size: 40px; --pattern-op: .06; --float-op: .14;
+  --s1: #3a2418; --s2: #4d2f1f; --s3: #f2c94c; --s4: #c4552f; --s5: #5d7a2f; --scene-op: .6;
+}
+body[data-skin="famiglia"][data-phase="night"] { --bg: var(--bg-night); --bg-glow: rgba(90, 70, 160, .2); }
+body[data-skin="famiglia"] .card, body[data-skin="famiglia"] .role-card, body[data-skin="famiglia"] .banner { border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+body[data-skin="famiglia"] .btn { border-radius: 999px; background: #3e281e; border: 1px solid #7a4e36; }
+body[data-skin="famiglia"] .btn.primary { background: linear-gradient(180deg, #d8513a, #a52f1a); border-color: #e6735e; }
+body[data-skin="famiglia"] .btn.sel { background: var(--ok); color: #fff; border-color: #8cc05a; }
+body[data-skin="famiglia"] .brand h1 { letter-spacing: .02em; font-size: clamp(60px, 16vw, 96px); color: var(--gold); text-shadow: 3px 3px 0 var(--accent); }
+body[data-skin="famiglia"] .brand p { color: var(--text); }
+body[data-skin="famiglia"] .role-card .rn { font-size: 34px; }
+body[data-skin="famiglia"] .fx-text { color: var(--gold); text-shadow: 3px 3px 0 var(--accent); }
+
+/* ---------- profile pictures ---------- */
+.pl .av, .av-btn, .mav, .fx-av, .av-pick { overflow: hidden; }
+.pl .av svg, .pl .av img, .av-btn svg, .av-btn img, .mav svg, .mav img, .fx-av svg, .fx-av img, .av-pick svg, .av-pick img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
+.pl .av { width: 40px; height: 40px; overflow: visible; }
+.pl .av > svg, .pl .av > img { border-radius: 50%; }
+.pl.dead .av svg, .pl.dead .av img { filter: grayscale(1); }
+.pl.me .av { cursor: pointer; box-shadow: 0 0 0 2px var(--gold); }
+.av-letter { display: grid; place-items: center; width: 100%; height: 100%; }
+.mav { display: inline-block; width: 18px; height: 18px; border-radius: 50%; vertical-align: -4px; margin-right: 5px; background: var(--panel); }
+.me-look { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.me-look b { display: block; font-size: 14px; }
+.me-look small { color: var(--muted); font-size: 12.5px; }
+.av-btn { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--gold); background: var(--panel-2); padding: 0; flex: none; font-weight: 700; font-size: 20px; }
+.av-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.av-pick { border: 2px solid transparent; background: none; padding: 0; border-radius: 50%; aspect-ratio: 1; position: relative; }
+.av-pick.on { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 40%, transparent); }
+.av-names { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: -6px; }
+.av-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); text-align: center; }
+.av-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.av-actions .btn { flex: 1; text-align: center; }
+.fx-emoji-wrap { position: relative; display: inline-block; }
+.fx-av { position: absolute; right: -30px; bottom: -6px; width: 86px; height: 86px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); animation: pop .5s .25s cubic-bezier(.2, 1.6, .4, 1) both; background: #222; }
+.fx-av.gone svg, .fx-av.gone img { filter: grayscale(1) contrast(1.1); }
+.av-actions .btn { white-space: nowrap; font-size: 14px; padding: 10px 8px; border-radius: 10px; }
+.modal-card { width: 100%; }
+
+/* ---------- icons ---------- */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-right: .45em; flex: none; }
+.icon-btn .ic { width: 20px; height: 20px; margin: 0; }
+
+/* =====================================================================
+   OLD MAFIA: photo backdrop + gold-framed plate buttons
+   (matches the reference: dark plates, notched corners, gold bevel,
+   condensed gold lettering, red plate for the main action,
+   round gold-ringed icon buttons)
+   ===================================================================== */
+body[data-skin="godfather"] {
+  --display: 'Oswald', 'Bebas Neue', Impact, sans-serif; --gold: #dcbb6c;
+  --panel: rgba(20, 15, 11, .84); --panel-2: rgba(36, 27, 19, .9); --line: #5e4826;
+  --pattern-op: 0; --float-op: .07;
+}
+body[data-skin="godfather"] .scene {
+  top: 0; height: auto; opacity: 1; -webkit-mask-image: none; mask-image: none; filter: none;
+  background: linear-gradient(180deg, rgba(8, 6, 5, .35), rgba(8, 6, 5, .62) 55%, rgba(8, 6, 5, .88)), url("/img/oldmafia-bg.jpg") 38% center / cover no-repeat;
+}
+body[data-skin="godfather"] .scene svg { display: none; }
+body[data-skin="godfather"][data-phase="night"] .scene { opacity: 1; filter: saturate(.5) brightness(.6) hue-rotate(-12deg); }
+body[data-skin="godfather"][data-phase="login"] .scene { background: linear-gradient(180deg, rgba(8, 6, 5, .15), rgba(8, 6, 5, .35) 60%, rgba(8, 6, 5, .7)), url("/img/oldmafia-bg.jpg") 38% center / cover no-repeat; }
+body[data-skin="godfather"] .card, body[data-skin="godfather"] .role-card, body[data-skin="godfather"] .banner, body[data-skin="godfather"] .menu { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body[data-skin="godfather"] .topbar { background: rgba(10, 8, 6, .72); border-bottom-color: #3d2f19; }
+body[data-skin="godfather"] #phaseName { text-transform: uppercase; letter-spacing: .08em; color: var(--gold); }
+body[data-skin="godfather"] .role-card .rn { text-transform: uppercase; letter-spacing: .05em; }
+body[data-skin="godfather"] .brand h1 { font-weight: 700; letter-spacing: .14em; color: transparent; background: linear-gradient(180deg, #fbe6a8, #c99a3c 52%, #f1d184 58%, #7d5a1b); -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 18px rgba(0, 0, 0, .8)); }
+body[data-skin="godfather"] .brand p { color: #ead7a6; text-shadow: 0 2px 6px #000; }
+
+/* plate buttons: gold bevel outside, dark plate inside, thin gold inner line */
+body[data-skin="godfather"] .btn {
+  --cut: 9px; position: relative; isolation: isolate; border: 0; border-radius: 0; color: #eed592;
+  font-family: 'Oswald', 'Bebas Neue', sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 15px;
+  padding: 10px 18px; text-shadow: 0 1px 0 #000, 0 0 8px rgba(0, 0, 0, .7); box-shadow: none;
+  background: linear-gradient(180deg, #f7df9a, #8f6a22 42%, #ecc96e 56%, #5e4313);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+body[data-skin="godfather"] .btn::before {
+  content: ''; position: absolute; inset: 2px; z-index: -1;
+  background: radial-gradient(120% 90% at 50% 0%, #3a322b, #171310 55%, #0b0908);
+  clip-path: polygon(calc(var(--cut) - 1px) 0, calc(100% - var(--cut) + 1px) 0, 100% calc(var(--cut) - 1px), 100% calc(100% - var(--cut) + 1px), calc(100% - var(--cut) + 1px) 100%, calc(var(--cut) - 1px) 100%, 0 calc(100% - var(--cut) + 1px), 0 calc(var(--cut) - 1px));
+}
+body[data-skin="godfather"] .btn::after {
+  content: ''; position: absolute; inset: 5px; z-index: -1; border: 1px solid rgba(220, 187, 108, .38);
+  clip-path: polygon(calc(var(--cut) - 4px) 0, calc(100% - var(--cut) + 4px) 0, 100% calc(var(--cut) - 4px), 100% calc(100% - var(--cut) + 4px), calc(100% - var(--cut) + 4px) 100%, calc(var(--cut) - 4px) 100%, 0 calc(100% - var(--cut) + 4px), 0 calc(var(--cut) - 4px));
+}
+body[data-skin="godfather"] .btn.primary { color: #f6e0a2; }
+body[data-skin="godfather"] .btn.primary::before { background: radial-gradient(120% 90% at 50% 0%, #c8352b, #8a1616 50%, #4c0909); }
+body[data-skin="godfather"] .btn.sel::before { background: radial-gradient(120% 90% at 50% 0%, #4f7034, #26391b 60%, #142010); }
+body[data-skin="godfather"] .btn:hover::before { filter: brightness(1.25); }
+body[data-skin="godfather"] .btn:active { transform: scale(.98); }
+body[data-skin="godfather"] .btn.sm { --cut: 6px; font-size: 12.5px; padding: 7px 12px; }
+body[data-skin="godfather"] .btn.big { --cut: 12px; font-size: 20px; padding: 14px; letter-spacing: .07em; }
+body[data-skin="godfather"] .btn.ghost::before { background: rgba(12, 9, 7, .85); }
+
+/* round gold-ringed icon buttons */
+body[data-skin="godfather"] .icon-btn {
+  width: 46px; height: 46px; min-width: 46px; border-radius: 50%; padding: 0; color: #e6c97e;
+  background: radial-gradient(circle at 50% 35%, #2f2822, #0e0c0b 72%);
+  border: 2px solid #caa34c; box-shadow: 0 0 0 3px #15110e, 0 0 0 4px #7a5e2a, inset 0 2px 8px rgba(0, 0, 0, .8);
+}
+body[data-skin="godfather"] .icon-btn .tiny { display: none; }
+body[data-skin="godfather"] .icon-btn.live { border-color: #e6c97e; box-shadow: 0 0 0 3px #15110e, 0 0 0 4px #c9a24a, 0 0 14px rgba(230, 201, 126, .5); }
+body[data-skin="godfather"] .icon-btn.off { color: #ff8a80; border-color: #b3261e; }
+body[data-skin="godfather"] .chip { border: 1px solid #8a6a2c; background: rgba(12, 9, 7, .8); font-family: 'Oswald', sans-serif; color: var(--gold); border-radius: 4px; }
+body[data-skin="godfather"] .seg { background: rgba(8, 6, 5, .7); }
+body[data-skin="godfather"] .seg button.on, body[data-skin="godfather"] .mobile-nav button.on { background: #1b1510; color: var(--gold); border: 1px solid #8a6a2c; font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+body[data-skin="godfather"] .mobile-nav { background: rgba(10, 8, 6, .85); }
+body[data-skin="godfather"] .skin-chip.on { border-color: var(--gold); }
+body[data-skin="godfather"] .reacts button { border-radius: 50%; border: 1px solid #8a6a2c; background: #15110e; }
+body[data-skin="godfather"] #loginForm input, body[data-skin="godfather"] .chat-form input { background: rgba(8, 6, 5, .8); border-color: #5e4826; }
+body[data-skin="godfather"] .tabs button { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+
+/* ---------- theme dropdown ---------- */
+.skin-select { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 14px; }
+.skin-select select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-size: 14px; font-weight: 600; }
+body[data-skin="godfather"] .skin-select { background: rgba(10, 8, 6, .75); border-color: #8a6a2c; font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); }
+body[data-skin="godfather"] .skin-select select { background: #15110e; border-color: #8a6a2c; color: #eed592; text-transform: none; letter-spacing: 0; font-family: var(--font); }
+
+/* ---------- sound buttons + sound messages ---------- */
+.sfx-row { padding-top: 10px; }
+.sfx-row button { width: auto; padding: 0 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+body[data-skin="godfather"] .sfx-row button { border-radius: 999px; font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #eed592; }
+.m.sfx { font-weight: 800; font-size: 17px; cursor: pointer; border: 1px dashed var(--gold) !important; }
+.m.sfx::after { content: ' 🔊'; font-size: 12px; opacity: .7; }
+.m.sfx.playing { animation: shake .35s ease-in-out 2; }
+@keyframes shake { 25% { transform: translateX(-4px) rotate(-1deg); } 75% { transform: translateX(4px) rotate(1deg); } }

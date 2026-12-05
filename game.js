@@ -22,7 +22,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   nightSec: 60,
   daySec: 180,
   voteSec: 60,
+  theme: 'godfather',
 });
+const THEMES = ['noir', 'godfather', 'flatcap', 'famiglia', 'funny', 'mighty'];
+const AVATAR_RE = /^(p:\d{1,2}|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/;
+const AVATAR_MAX = 60000;   // characters; a 112px JPEG photo is about 6-10k
 const SETTING_LIMITS = { mafiaCount: [0, 6], nightSec: [20, 300], daySec: [30, 900], voteSec: [15, 300] };
 
 const randomHex = (n) => crypto.randomBytes(n).toString('hex');
@@ -96,13 +100,22 @@ class Game {
       id: randomHex(6), name, salt, passHash: hashPassword(pw, salt), token: randomHex(24),
       order: ++this.orderSeq, connected: false, disconnectedAt: null,
       alive: true, role: null, lastSave: null, selfSaveUsed: false, checks: [],
-      voiceOn: false, hasMic: false, voiceVer: 0, voiceKey: 'off', lastChatAt: 0,
+      voiceOn: false, hasMic: false, voiceVer: 0, voiceKey: 'off', lastChatAt: 0, avatar: null,
     };
     this.players.push(p);
     if (!this.hostId) this.hostId = p.id;
     this.sys(`${name} joined.`);
     return p;
   }
+
+  /** Profile picture: a preset character ('p:3') or a small photo as a data: URL; null removes it. */
+  setAvatar(p, value) {
+    if (value === null || value === '') { p.avatar = null; return; }
+    value = String(value);
+    if (value.length > AVATAR_MAX || !AVATAR_RE.test(value)) fail('That picture can\'t be used. Try a smaller photo.');
+    p.avatar = value;
+  }
+  avatars() { return Object.fromEntries(this.players.filter((q) => q.avatar).map((q) => [q.id, q.avatar])); }
 
   verify(p, password) { return safeEqualHex(hashPassword(String(password || ''), p.salt), p.passHash); }
 
@@ -144,6 +157,10 @@ class Game {
   // ---------- lobby ----------
   updateSettings(p, s = {}) {
     if (!this.isHost(p)) fail('Only the host can change settings.');
+    // The theme is only looks, so the host may change it at any time.
+    if (THEMES.includes(s.theme)) this.settings = { ...this.settings, theme: s.theme };
+    const rest = Object.keys(s).filter((k) => k !== 'theme');
+    if (!rest.length) return;
     if (this.phase !== 'lobby') fail('Settings are locked once the game starts.');
     const out = { ...this.settings };
     for (const k of Object.keys(SETTING_LIMITS)) {
