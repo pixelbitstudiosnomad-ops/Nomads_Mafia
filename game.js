@@ -87,6 +87,11 @@ class Game {
   alive() { return this.players.filter((p) => p.alive); }
   isHost(p) { return !!p && p.id === this.hostId; }
   ordered() { return [...this.players].sort((a, b) => a.order - b.order); }
+  /** Order players are shown in: join order in the lobby, a fresh random seating once a game starts. */
+  shown() {
+    if (this.phase === 'lobby') return this.ordered();
+    return [...this.players].sort((a, b) => (a.seat ?? a.order) - (b.seat ?? b.order));
+  }
 
   // ---------- players ----------
   addPlayer(name, password) {
@@ -199,15 +204,26 @@ class Game {
     const c = this.roleCounts(n);
     if (c.mafia >= n - c.mafia) fail('Too many Mafia for this many players. Lower the Mafia count.');
     if (c.villager < 0) fail('Not enough players for these roles.');
-    const roles = shuffle([
+    // Layered deal, every step from the secure random generator:
+    // shuffle the role cards several times, cut the deck at a random point,
+    // seat the players in a random order, then deal one card per seat.
+    // Each deal is independent: no memory of earlier games, so anyone,
+    // including last game's Mafia, can be Mafia again.
+    const deck = [
       ...Array(c.mafia).fill(ROLE.MAFIA),
       ...Array(c.doctor).fill(ROLE.DOCTOR),
       ...Array(c.detective).fill(ROLE.DETECTIVE),
       ...Array(c.villager).fill(ROLE.VILLAGER),
-    ]);
-    this.players.forEach((q, i) => Object.assign(q, {
-      role: roles[i], alive: true, lastSave: null, selfSaveUsed: false, checks: [],
+    ];
+    const passes = 3 + crypto.randomInt(5);
+    for (let i = 0; i < passes; i++) shuffle(deck);
+    const cut = crypto.randomInt(deck.length);
+    const dealt = [...deck.slice(cut), ...deck.slice(0, cut)];
+    shuffle([...this.players]).forEach((q, i) => Object.assign(q, {
+      role: dealt[i], alive: true, lastSave: null, selfSaveUsed: false, checks: [],
     }));
+    // A separate random seating for how everyone sees the player list this game.
+    shuffle([...this.players]).forEach((q, i) => { q.seat = i; });
     this.round = 0;
     this.winner = null;
     this.endedAt = null;
@@ -393,7 +409,7 @@ class Game {
     return true;
   }
 
-  rolesList() { return this.ordered().map((q) => `${q.name}: ${ROLE_LABEL[q.role] || '?'}`).join(' · '); }
+  rolesList() { return this.shown().map((q) => `${q.name}: ${ROLE_LABEL[q.role] || '?'}`).join(' · '); }
 
   // ---------- host ----------
   hostAction(p, action, now) {
@@ -529,7 +545,7 @@ class Game {
         aliveCount: this.alive().length, readyCount: this.ready.size,
       },
       me: { id: p.id, name: p.name, role: p.role, alive: p.alive, isHost: this.isHost(p) },
-      players: this.ordered().map((q) => ({
+      players: this.shown().map((q) => ({
         id: q.id, name: q.name, alive: q.alive, connected: q.connected, voice: q.voiceOn,
         isHost: q.id === this.hostId, ready: this.phase === 'day' && this.ready.has(q.id),
         role: seesRole(q) ? q.role : null,

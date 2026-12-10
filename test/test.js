@@ -30,6 +30,23 @@ function setup(n, settings = {}) {
     assert.equal(g.phase, 'night');
   });
 
+  await test('deal is fair and independent: anyone can repeat as Mafia; list order is shuffled', () => {
+    const g = new Game('FAIR', 0);
+    const ps = ['A', 'B', 'C', 'D', 'E'].map((n) => { const p = g.addPlayer(n, 'x'); p.connected = true; return p; });
+    const N = 6000; const mafia = Array(5).fill(0); let repeats = 0; let prev = null; const firstShown = new Set();
+    for (let r = 0; r < N; r++) {
+      g.start(ps[0], r);
+      const m = ps.findIndex((p) => p.role === 'mafia');
+      mafia[m]++; if (m === prev) repeats++; prev = m;
+      firstShown.add(g.stateFor(ps[0], r).players[0].name);
+      g.end('town', r); g.hostAction(ps[0], 'again', r);
+    }
+    for (const c of mafia) assert.ok(Math.abs(c / N - 0.2) < 0.03, `share ${c / N}`);
+    assert.ok(Math.abs(repeats / N - 0.2) < 0.03, `repeat rate ${repeats / N}`);   // 1 in 5 by pure chance
+    assert.equal(firstShown.size, 5);   // every player has been shown first
+    assert.deepEqual(g.stateFor(ps[0], 0).players.map((p) => p.name), ['A', 'B', 'C', 'D', 'E']);   // lobby keeps join order
+  });
+
   await test('cannot start with fewer than 4 players', () => {
     const g = new Game('X', 0);
     const a = g.addPlayer('a', 'p'); g.addPlayer('b', 'p'); g.addPlayer('c', 'p');
