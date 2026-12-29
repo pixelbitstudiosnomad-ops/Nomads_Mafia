@@ -64,8 +64,8 @@ function setup(n, settings = {}) {
     assert.equal(ms.players.filter((p) => p.role && p.role !== 'mafia').length, 0);
   });
 
-  await test('night kill works, doctor save blocks it, roles not revealed on death', () => {
-    const { g, by } = setup(6);
+  await test('night kill works, doctor save blocks it, roles not revealed on death (reveal: nothing)', () => {
+    const { g, by } = setup(6, { reveal: 'none' });
     const [m1, m2] = by('mafia');
     const vic = by('villager')[0];
     g.nightAction(m1, 'kill', vic.id, 2000);
@@ -88,6 +88,37 @@ function setup(n, settings = {}) {
     g.resolveNight(7000);
     assert.equal(det.alive, true);
     assert.match(g.chat.town.at(-2).text, /Nobody died/);
+  });
+
+  await test('reveal on death: Mafia or Town (default), exact role, or nothing', () => {
+    const { g, by } = setup(7);
+    assert.equal(g.settings.reveal, 'team');
+    const [m1, m2] = by('mafia');
+    const v = by('villager')[0];
+    const doc = by('doctor')[0];
+    g.nightAction(m1, 'kill', v.id, 2000); g.nightAction(m2, 'kill', v.id, 2000);
+    g.resolveNight(5000);
+    assert.ok(g.chat.town.some((x) => x.text === `🏘️ ${v.name} was Town (not Mafia).`));
+    const st = g.stateFor(doc, 0);
+    const dead = st.players.find((q) => q.id === v.id);
+    assert.equal(dead.team, 'town');
+    assert.equal(dead.role, null);                       // team only, not the exact role
+    assert.equal(st.players.find((q) => q.id === m1.id).team, null);   // living players stay hidden
+    assert.equal(st.game.deadTown, 1); assert.equal(st.game.deadMafia, 0);
+    // vote out a Mafia member
+    g.setPhase('vote', 6000);
+    for (const q of g.alive()) if (q !== m1) g.castVote(q, m1.id, 6000);
+    g.castVote(m1, doc.id, 6000);
+    g.resolveVote(7000);
+    assert.ok(g.chat.town.some((x) => x.text === `🔪 ${m1.name} was Mafia!`));
+    assert.equal(g.stateFor(doc, 0).game.deadMafia, 1);
+    // exact role mode
+    const r = setup(6, { reveal: 'role' });
+    const d2 = r.by('doctor')[0];
+    r.by('mafia').forEach((m) => r.g.nightAction(m, 'kill', d2.id, 2000));
+    r.g.resolveNight(5000);
+    assert.ok(r.g.chat.town.some((x) => x.text === `🪦 ${d2.name} was the Doctor.`));
+    assert.equal(r.g.stateFor(r.by('villager')[0], 0).players.find((q) => q.id === d2.id).role, 'doctor');
   });
 
   await test('doctor cannot save the same player twice in a row, self only once', () => {
