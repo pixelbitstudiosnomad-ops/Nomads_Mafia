@@ -23,7 +23,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   daySec: 180,
   voteSec: 60,
   theme: 'godfather',
+  reveal: 'team',    // on death show: 'none' | 'team' (Mafia or Town) | 'role' (exact role)
 });
+const REVEALS = ['none', 'team', 'role'];
 const THEMES = ['noir', 'godfather', 'flatcap', 'famiglia', 'funny', 'mighty'];
 const AVATAR_RE = /^(p:\d{1,2}|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/;
 const AVATAR_MAX = 60000;
@@ -186,6 +188,7 @@ class Game {
       out[k] = Math.min(hi, Math.max(lo, v));
     }
     for (const k of ['doctor', 'detective']) if (s[k] !== undefined) out[k] = !!s[k];
+    if (REVEALS.includes(s.reveal)) out.reveal = s.reveal;
     this.settings = out;
   }
 
@@ -229,7 +232,7 @@ class Game {
     this.endedAt = null;
     this.chat.mafia = [];
     this.chat.dead = [];
-    this.sys(`🎭 The game begins: ${describeCounts(c)}. Roles stay secret, even after death.`);
+    this.sys(`🎭 The game begins: ${describeCounts(c)}. ${{ none: 'Roles stay secret, even after death.', team: 'When someone dies, everyone learns if they were Mafia or Town.', role: 'When someone dies, their role is revealed.' }[this.settings.reveal || 'none']}`);
     this.setPhase('night', now);
   }
 
@@ -329,6 +332,7 @@ class Game {
     if (victim && victim.id !== n.save) {
       victim.alive = false;
       this.sys(`☀️ Morning. ${victim.name} was killed during the night.`);
+      this.revealDeath(victim);
     } else {
       this.sys('☀️ Morning. Nobody died last night.');
     }
@@ -379,6 +383,7 @@ class Game {
     if (out) {
       out.alive = false;
       this.sys(`⚖️ Votes: ${summary}. The town voted out ${out.name}.`);
+      this.revealDeath(out);
     } else {
       this.sys(`⚖️ Votes: ${summary}. No one was voted out.`);
     }
@@ -407,6 +412,14 @@ class Game {
       : '🩸 The Mafia wins! They now control the town.');
     this.sys(`Roles: ${this.rolesList()}`);
     return true;
+  }
+
+  /** After a death, a separate message telling everyone what the dead player was (per the reveal setting). */
+  revealDeath(q) {
+    const mode = this.settings.reveal || 'none';
+    if (mode === 'none') return;
+    if (mode === 'role') this.sys(`${q.role === ROLE.MAFIA ? '🔪' : '🪦'} ${q.name} was ${q.role === ROLE.MAFIA ? 'Mafia' : `the ${ROLE_LABEL[q.role]}`}.`);
+    else this.sys(q.role === ROLE.MAFIA ? `🔪 ${q.name} was Mafia!` : `🏘️ ${q.name} was Town (not Mafia).`);
   }
 
   rolesList() { return this.shown().map((q) => `${q.name}: ${ROLE_LABEL[q.role] || '?'}`).join(' · '); }
@@ -527,7 +540,10 @@ class Game {
   // ---------- per-player view ----------
   stateFor(p, now) {
     const ended = this.phase === 'ended';
-    const seesRole = (q) => ended || q.id === p.id || (p.role === ROLE.MAFIA && q.role === ROLE.MAFIA);
+    const mode = this.settings.reveal || 'none';
+    const seesRole = (q) => ended || q.id === p.id || (p.role === ROLE.MAFIA && q.role === ROLE.MAFIA) || (!q.alive && mode === 'role');
+    const teamOf = (q) => (ended || (!q.alive && mode !== 'none') ? (q.role === ROLE.MAFIA ? 'mafia' : 'town') : null);
+    const deadShown = this.players.filter((q) => !q.alive && mode !== 'none' && q.role);
     let night = null;
     if (this.phase === 'night' && this.night) {
       if (p.role === ROLE.MAFIA) night = { kills: { ...this.night.kills } };
@@ -543,12 +559,14 @@ class Game {
         settings: this.settings, hostId: this.hostId, winner: this.winner,
         counts: this.roleCounts(), minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS,
         aliveCount: this.alive().length, readyCount: this.ready.size,
+        deadMafia: deadShown.filter((q) => q.role === ROLE.MAFIA).length, deadTown: deadShown.filter((q) => q.role !== ROLE.MAFIA).length,
       },
       me: { id: p.id, name: p.name, role: p.role, alive: p.alive, isHost: this.isHost(p) },
       players: this.shown().map((q) => ({
         id: q.id, name: q.name, alive: q.alive, connected: q.connected, voice: q.voiceOn,
         isHost: q.id === this.hostId, ready: this.phase === 'day' && this.ready.has(q.id),
         role: seesRole(q) ? q.role : null,
+        team: teamOf(q),
       })),
       votes: this.phase === 'vote' ? { ...this.votes } : null,
       night,

@@ -521,3 +521,11 @@ body[data-skin="godfather"] .quick button.more { border-radius: 999px; font-fami
 .lw h3 { font-size: 16px; margin: 0 0 4px; }
 .lw p.muted { font-size: 13.5px; margin: 0 0 10px; }
 .lw-state { font-size: 13px; color: var(--muted); margin: 0; }
+
+/* ---------- death reveal ---------- */
+.settings .wide { grid-column: 1 / -1; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tally .tag { font-size: 12px; padding: 3px 9px; }
+.fx-team { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: clamp(15px, 4vw, 19px); animation: pop .45s .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fx-team.mafia { background: #b3261e; color: #fff; box-shadow: 0 0 24px rgba(179, 38, 30, .6); }
+.fx-team.town { background: #2f7a4a; color: #fff; box-shadow: 0 0 24px rgba(63, 178, 127, .45); }

@@ -400,6 +400,11 @@
       const mine = st.votes?.[me.id];
       html = `<b>Vote someone out</b> or skip.${mine ? ` You voted: <b>${mine === 'skip' ? 'Skip' : esc(nameOf(mine))}</b>.` : ''}<div class="sub">Most votes is out. A tie, or as many Skip votes, means nobody leaves.</div>`;
     }
+    const timed = ['night', 'day', 'vote'].includes(game.phase);
+    if (timed && (game.settings.reveal || 'none') !== 'none' && game.deadMafia + game.deadTown > 0) {
+      const left = Math.max(0, game.counts.mafia - game.deadMafia);
+      html += `<div class="tally"><span class="tag mafia">💀 ${game.deadMafia} Mafia dead</span><span class="tag innocent">💀 ${game.deadTown} Town dead</span><span class="tag">🔪 ${left} Mafia still out there</span></div>`;
+    }
     b.innerHTML = html;
   }
 
@@ -427,11 +432,12 @@
           <label>Night ${sel('nightSec', OPTS.nightSec, fmtSec)}</label>
           <label>Discussion ${sel('daySec', OPTS.daySec, fmtSec)}</label>
           <label>Voting ${sel('voteSec', OPTS.voteSec, fmtSec)}</label>
+          <label class="wide">When someone dies, show <select data-k="reveal"><option value="team">Mafia or Town</option><option value="none">Nothing (keep it secret)</option><option value="role">Their exact role</option></select></label>
         </div>
         <div class="roles-sum" id="rolesSum"></div>
         <div class="lobby-actions" id="lobbyActions"></div>`;
       panel.querySelectorAll('[data-k]').forEach((el) => el.addEventListener('change', () => {
-        const v = el.type === 'checkbox' ? el.checked : Number(el.value);
+        const v = el.type === 'checkbox' ? el.checked : el.dataset.k === 'reveal' ? el.value : Number(el.value);
         emit('settings', { [el.dataset.k]: v });
       }));
       panel.dataset.built = '1';
@@ -442,6 +448,7 @@
       if (document.activeElement === el) return;
       const v = s[el.dataset.k];
       if (el.type === 'checkbox') el.checked = !!v;
+      else if (el.dataset.k === 'reveal') el.value = v || 'none';
       else {
         if (![...el.options].some((o) => Number(o.value) === v)) el.add(new Option(fmtSec(v), v));
         el.value = String(v);
@@ -510,9 +517,10 @@
       if (!p.connected) tags.push('offline');
       if (p.voice) tags.push('🎙️');
       if (p.ready) tags.push('✅ ready');
-      if (!p.alive) tags.push('💀 out');
+      if (!p.alive && !p.team) tags.push('💀 out');
       let roleTag = '';
-      if (p.role && (!isMe || game.phase === 'ended')) roleTag = `<span class="tag ${p.role}">${ico(p.role)} ${ROLE[p.role].label}</span>`;
+      if (!p.alive && p.team && game.phase !== 'ended') roleTag += p.team === 'mafia' ? '<span class="tag mafia">💀 Mafia</span>' : '<span class="tag innocent">💀 Town</span>';
+      if (p.role && (!isMe || game.phase === 'ended')) roleTag += `<span class="tag ${p.role}">${ico(p.role)} ${ROLE[p.role].label}</span>`;
       if (p.id in checks && game.phase !== 'ended') roleTag += checks[p.id] ? '<span class="tag mafia">🕵️ MAFIA</span>' : '<span class="tag innocent">🕵️ innocent</span>';
       let sub = '';
       if (mafiaPicks[p.id]) sub = `🔪 ${esc(mafiaPicks[p.id].join(', '))}`;
@@ -836,7 +844,15 @@
   let fxSeen = -1;           // highest message id already considered
   const fxQueue = [];
   let fxBusy = false;
+  const revealed = {};   // player name -> 'mafia' | 'town' | role label, from the reveal messages
   function watchFx(msgs) {
+    for (const m of msgs) {
+      if (m.type !== 'sys') continue;
+      let r;
+      if ((r = m.text.match(/^🔪 (.+) was Mafia/))) revealed[r[1]] = 'mafia';
+      else if ((r = m.text.match(/^🏘️ (.+) was Town/))) revealed[r[1]] = 'town';
+      else if ((r = m.text.match(/^🪦 (.+) was the (.+)\.$/))) revealed[r[1]] = r[2];
+    }
     const fresh = msgs.filter((m) => m.type === 'sys' && m.id > fxSeen);
     if (fxSeen < 0) { fxSeen = Math.max(0, ...msgs.map((m) => m.id)); return; }   // don't replay history on join
     for (const m of fresh) {
@@ -868,6 +884,10 @@
     let spoken = '';
     if (k === 'night' && n === '#first') { Sfx.moment('deal'); setTimeout(() => Sfx.moment('night', { skin: skinNow() }), 1100); }
     else spoken = Sfx.moment({ safe: 'saved' }[k] || k, { skin: skinNow(), clip: vClip });
+    const rv = (k === 'kill' || k === 'out') && n ? revealed[n] : null;
+    const teamLine = rv ? (rv === 'mafia' ? `<div class="fx-team mafia">🔪 ${isMe ? 'You were' : 'They were'} Mafia!</div>`
+      : rv === 'town' ? `<div class="fx-team town">🏘️ ${isMe ? 'You were' : 'They were'} Town, not Mafia</div>`
+        : `<div class="fx-team town">🪦 ${isMe ? 'You were' : 'They were'} the ${esc(rv)}</div>`) : '';
     const quote = vClip && (k === 'kill' || k === 'out') ? '🎙️ Their last words…' : spoken ? `“${spoken}”` : '';
     const vAv = victim && avatars[victim.id] ? `<div class="fx-av ${k === 'kill' || k === 'out' ? 'gone' : ''}">${avOf(victim.id, victim.name)}</div>` : '';
     const who = isMe ? 'You' : n;
@@ -880,7 +900,7 @@
       return `<span class="bit" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--r:${Math.round(Math.random() * 360)}deg">${k === 'town' ? '🎉' : pool[i % pool.length]}</span>`;
     }).join('') : '';
     const root = $('#fxRoot');
-    root.innerHTML = `<div class="fx" role="status"><div class="fx-box"><div class="fx-emoji-wrap"><div class="fx-emoji">${emo}</div>${vAv}</div><div class="fx-text">${esc(fixed)}</div>${quote ? `<div class="fx-quote">${esc(quote)}</div>` : ''}${(isMe && k === 'kill') || (isMe && k === 'out') ? '<div class="fx-sub">You can still watch, and chat in the Graveyard 👻</div>' : sub ? `<div class="fx-sub">${esc(sub)}</div>` : ''}</div>${bits}</div>`;
+    root.innerHTML = `<div class="fx" role="status"><div class="fx-box"><div class="fx-emoji-wrap"><div class="fx-emoji">${emo}</div>${vAv}</div><div class="fx-text">${esc(fixed)}</div>${teamLine}${quote ? `<div class="fx-quote">${esc(quote)}</div>` : ''}${(isMe && k === 'kill') || (isMe && k === 'out') ? '<div class="fx-sub">You can still watch, and chat in the Graveyard 👻</div>' : sub ? `<div class="fx-sub">${esc(sub)}</div>` : ''}</div>${bits}</div>`;
     if (navigator.vibrate && (k === 'kill' || k === 'out')) navigator.vibrate([60, 40, 120]);
 
     const box = root.firstElementChild;
